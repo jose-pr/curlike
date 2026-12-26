@@ -3,18 +3,16 @@ protocol version through the curl command line, the flags it replaces
 refused.
 
 The server is a loopback HTTPS server that requires a client certificate from
-the test CA in tests/data (test material, never real credentials)."""
+the test CA from tests/pki (test material, never real credentials)."""
 
 import ssl
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from pathlib import Path
 
 import pytest
 
 import curlike
-
-DATA = Path(__file__).parent / "data"
+from pki import DATA
 
 
 class _WhoAmI(BaseHTTPRequestHandler):

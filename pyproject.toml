@@ -42,7 +42,16 @@ dependencies = [
 # --dns-interface, --doh-url and --interface by name; 0.4.1 is the release
 # those flags are tested with (curlike.netconn checks it at run time).
 dns = ["netimps>=0.4.1,<0.5"]
-dev = ["curlike[dns]", "build", "pytest", "black"]
+dev = [
+    "curlike[dns]",
+    "build",
+    "pytest",
+    "black",
+    # The test certificates are generated at test time. Windows on ARM64 has no
+    # cryptography wheel after 46.0.3 for Python below 3.11.
+    "cryptography<=46.0.3; sys_platform == 'win32' and platform_machine == 'ARM64' and python_version < '3.11'",
+    "cryptography; sys_platform != 'win32' or platform_machine != 'ARM64' or python_version >= '3.11'",
+]
 docs = ["mkdocs", "mkdocs-material", "mkdocstrings[python]"]
 
 [project.scripts]

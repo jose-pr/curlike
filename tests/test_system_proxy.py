@@ -8,6 +8,7 @@ import ssl
 
 import proxylib
 import pytest
+from pki import DATA
 
 import curlike as curl
 from syshttp import proxy as agent_proxy
@@ -63,12 +64,10 @@ def test_the_fallback_goes_through_the_systems_proxy(target, proxy, monkeypatch,
 def test_crlfile_keeps_a_context_that_checks_crls(monkeypatch):
     """truststore ignores OpenSSL's CRL flags, so --crlfile must not get the
     OS verifier's context."""
-    from pathlib import Path
-
     from curlike import tls
 
     monkeypatch.setattr(tls, "new_os_context", lambda *a, **k: pytest.fail("the OS verifier ignores CRL flags"))
-    pem = Path(__file__).parent / "data" / "ca.pem"  # load_verify_locations reads PEM; the type is what matters
+    pem = DATA / "ca.pem"  # load_verify_locations reads PEM; the type is what matters
     monkeypatch.setattr(tls, "load_crls", lambda ctx, path: None)  # the file here is a certificate
     ctx = tls.build_ssl_context(False, crlfile=str(pem))
     assert type(ctx) is ssl.SSLContext and ctx.verify_flags & ssl.VERIFY_CRL_CHECK_CHAIN
@@ -88,8 +87,6 @@ def test_insecure_never_uses_the_os_verifier(monkeypatch):
 def test_cert_turns_off_the_os_stores_client_certificates(monkeypatch, cert):
     """A server asking for a client certificate gets one from the OS store,
     unless --cert names one: then that one is sent, never a store's."""
-    from pathlib import Path
-
     from curlike import tls
 
     asked = []
@@ -100,8 +97,7 @@ def test_cert_turns_off_the_os_stores_client_certificates(monkeypatch, cert):
         return real(*a, **k)
 
     monkeypatch.setattr(tls, "new_os_context", new_os_context)
-    data = Path(__file__).parent / "data"
-    tls.build_ssl_context(False, cert=cert and str(data / cert), key=cert and str(data / "client-rsa.key"))
+    tls.build_ssl_context(False, cert=cert and str(DATA / cert), key=cert and str(DATA / "client-rsa.key"))
     assert asked == [cert is None]
 
 
