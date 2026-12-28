@@ -72,17 +72,31 @@ def _through(layer, pieces):
 
 #: The most content encodings a response may name (curl's limit); more is exit 61.
 MAX_ENCODINGS = 5
+TOO_MANY_ENCODINGS = 'Reject response exceeding limit of %d content encodings' % MAX_ENCODINGS
+
+
+def line_past_the_limit(header_items):
+    """The index of the header line that takes a response past
+    ``MAX_ENCODINGS`` content encodings, or ``None``. curl stops reading the
+    head there."""
+    count = 0
+    for index, (name, value) in enumerate(header_items):
+        if name.lower() == 'content-encoding':
+            count += sum(1 for encoding in value.split(',') if encoding.strip())
+            if count > MAX_ENCODINGS:
+                return index
+    return None
 
 
 def encodings(header_items):
     """The ``Content-Encoding`` names of a response, lower-cased, in the order
     applied. More than ``MAX_ENCODINGS`` is :class:`EncodingError`."""
+    if line_past_the_limit(header_items) is not None:
+        raise EncodingError(TOO_MANY_ENCODINGS)
     names = []
     for name, value in header_items:
         if name.lower() == 'content-encoding':
             names += [e.strip().lower() for e in value.split(',') if e.strip()]
-    if len(names) > MAX_ENCODINGS:
-        raise EncodingError('Reject response exceeding limit of %d content encodings' % MAX_ENCODINGS)
     return names
 
 

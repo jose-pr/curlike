@@ -250,6 +250,14 @@ def _bad_gzip(conn, head):
     _respond(conn, "200 OK", b"this is not gzip", ["Content-Encoding: gzip"])
 
 
+def _many_encodings(conn, head):
+    """Six content encodings, between two other headers; /hop redirects with them."""
+    status = "302 Found" if head.startswith(b"GET /hop") else "200 OK"
+    extra = ["X-Before: 1", "Set-Cookie: a=1", "Content-Encoding: gzip,gzip,gzip"]
+    extra += ["X-Mid: 1", "Content-Encoding: gzip,gzip,gzip", "Set-Cookie: b=2", "Location: /end"]
+    _respond(conn, status, b"x", extra)
+
+
 def _unknown_encoding(conn, head):
     _respond(conn, "200 OK", b"plain", ["Content-Encoding: x-unknown"])
 
@@ -551,6 +559,7 @@ def world(request, tmp_path_factory):
             ("range_none", _range_from(None)),
             ("bad_gzip", _bad_gzip),
             ("unknown_encoding", _unknown_encoding),
+            ("many_encodings", _many_encodings),
             ("many_headers", _many_headers),
             ("huge_header", _huge_header),
             ("big_body", _big_body),
@@ -996,6 +1005,24 @@ SCENARIOS = [
     ),
     ("61: bad gzip --compressed", lambda w: ["--compressed", w["bad_gzip"] + "/"], {}, False, {}),
     ("61: bad gzip without --compressed", lambda w: [w["bad_gzip"] + "/"], {}, False, {}),
+    ("61: six encodings, -i", lambda w: ["--compressed", "-i", w["many_encodings"] + "/"], {}, False, {}),
+    ("61: six encodings, -I", lambda w: ["--compressed", "-I", w["many_encodings"] + "/"], {}, False, {}),
+    ("61: six encodings, -D -", lambda w: ["--compressed", "-D", "-", w["many_encodings"] + "/"], {}, False, {}),
+    ("61: six encodings on a hop", lambda w: ["--compressed", "-iL", w["many_encodings"] + "/hop"], {}, False, {}),
+    (
+        "61: six encodings, -w",
+        lambda w: [
+            "--compressed",
+            "-o",
+            os.devnull,
+            "-w",
+            "%{http_code} %{num_headers} %{size_header} %header{x-before}[%header{x-mid}%header{location}]",
+            w["many_encodings"] + "/",
+        ],
+        {},
+        False,
+        {},
+    ),
     ("unknown encoding --compressed", lambda w: ["--compressed", w["unknown_encoding"] + "/"], {}, False, {}),
     ("63: --max-filesize", lambda w: ["--max-filesize", "10", w["big_body"] + "/"], {}, False, {}),
     ("150 headers", lambda w: ["-w", "[%{num_headers}]", w["many_headers"] + "/"], {}, False, {}),

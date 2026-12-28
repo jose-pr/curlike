@@ -18,7 +18,14 @@ from syshttp.retry import retry_after
 from .body import FORM_CONTENT_TYPE
 from .download import EXIT_FILESIZE
 from .connection import MAX_RETRY_SLEEP
-from .delivery import BodyReader, Decoder, EncodingError, TooSlow, encodings
+from .delivery import (
+    TOO_MANY_ENCODINGS,
+    BodyReader,
+    Decoder,
+    EncodingError,
+    TooSlow,
+    line_past_the_limit,
+)
 from .errors import (
     EXIT_CONNECT,
     EXIT_EMPTY_REPLY,
@@ -526,7 +533,11 @@ def follow(args, opener, req, transfer):
             resp, status = exc, exc.code
             transfer.responded(getattr(exc, 'fp', None))
         previous = transfer.sent[-1][0] if transfer.sent else transfer.target
-        args.learn_cookies(caller_url(previous, transfer.plan), list(resp.headers.items()) if resp.headers else [])
+        items = list(resp.headers.items()) if resp.headers else []
+        refused = line_past_the_limit(items) if args.compressed else None
+        args.learn_cookies(caller_url(previous, transfer.plan), items[:refused])
+        if refused is not None:
+            return resp, status  # curl gives up in this head: no redirect is followed
         location = resp.headers.get('Location') if resp.headers else None
         if following is None or status not in REDIRECT_CODES or not location:
             return resp, status
@@ -579,12 +590,15 @@ def exchange(args, opener, req, url, transfer, may_retry=False):
     if _header_defect(resp):
         resp.close()
         return fail(args, transfer, EXIT_WEIRD_REPLY, 'Header without colon')
+    # --compressed and one encoding too many: curl has shown the head up to that line.
+    refused = line_past_the_limit(header_items) if args.compressed else None
+    header_items = header_items[:refused]
     transfer.status, transfer.header_items = status, header_items
     if not args.head and args.too_big(header_items):
         resp.close()
         return fail(args, transfer, EXIT_FILESIZE, 'Maximum file size exceeded')
     why = args.retry_reason_for_status(status)
-    if may_retry and why:
+    if may_retry and why and refused is None:
         after = retry_after(header_items)
         if args.retry_after_too_late(after):
             if not args.silent:
@@ -608,13 +622,13 @@ def exchange(args, opener, req, url, transfer, may_retry=False):
         print('Response status: %s' % status, file=sys.stderr)
     args.save_cookie_jar()
     try:
-        decoder = Decoder(header_items) if args.compressed and not args.head else None
-        if args.compressed and args.head:
-            encodings(header_items)  # curl's limit holds with no body to decode
+        decoder = Decoder(header_items) if args.compressed and not args.head and refused is None else None
     except EncodingError as exc:
         resp.close()
         return fail(args, transfer, EXIT_BAD_ENCODING, str(exc))
     header_bytes = format_response_headers(status, reason, header_items, getattr(raw_response(resp), 'version', 11))
+    if refused is not None:
+        header_bytes = header_bytes[:-2]  # the head never ended
     transfer.size_header = len(header_bytes) + sum(len(r) for r in args.connection.connect_replies)
     # curl shows each hop's head, the proxy's CONNECT reply before its own.
     shown = [] if args.suppress_connect_headers else list(args.connection.connect_replies)
@@ -631,6 +645,11 @@ def exchange(args, opener, req, url, transfer, may_retry=False):
     sink = None
     try:
         args.write_header_dump(header_bytes)
+        if refused is not None:
+            if args.include or args.head:  # else no body came, so curl makes no file
+                sink = args.body_sink(header_bytes)
+                sink.start()
+            raise EncodingError(TOO_MANY_ENCODINGS)
         if outcome == 'skip':
             # A 304, an unmet -z, a finished resume: no body, no file.
             return 0

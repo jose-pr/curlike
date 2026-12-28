@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.
+- A response `--compressed` refuses for naming more than 5 content encodings (exit 61) is
+  shown by `-i`, `-I`, `-D` and `-w` up to the header line that went past the limit, as curl
+  shows it, and `-c` keeps only the cookies set before it. `-L` stops at such a hop.
 - On Windows `-O` and `-J` name a device name with an extension as curl does (`NUL.txt` is
   written `NUL_txt`), and `CONIN$`, `CONOUT$`, `CLOCK$` and `COM¹` never name the device.
 - A lone `\r` in a `-b` cookie file no longer starts a new row: what follows it on its line is

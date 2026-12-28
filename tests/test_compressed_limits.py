@@ -136,6 +136,84 @@ def test_the_limit_holds_for_a_head_request_and_only_under_compressed(encoded, m
     assert rc == 0 and out.out == body, "without --compressed nothing is decoded"
 
 
+class _Refused(BaseHTTPRequestHandler):
+    """A head whose second ``Content-Encoding`` line goes past the limit;
+    ``/hop`` is a redirect with it."""
+
+    protocol_version = "HTTP/1.1"
+    seen = []
+
+    def do_GET(self):
+        _Refused.seen.append(self.path)
+        self.send_response_only(302 if self.path == "/hop" else 200)
+        for name, value in (
+            ("X-Before", "1"),
+            ("Set-Cookie", "a=1"),
+            ("Content-Encoding", "gzip, gzip, gzip"),
+            ("X-Mid", "1"),
+            ("Content-Encoding", "gzip, gzip, gzip"),
+            ("Set-Cookie", "b=2"),
+            ("Location", "/end"),
+            ("Content-Length", "0"),
+        ):
+            self.send_header(name, value)
+        self.end_headers()
+
+    do_HEAD = do_GET
+
+    def log_message(self, *a):
+        pass
+
+
+#: What curl has written when it refuses the head above: no blank line.
+_SHOWN = b"X-Before: 1\r\nSet-Cookie: a=1\r\nContent-Encoding: gzip, gzip, gzip\r\nX-Mid: 1\r\n"
+_OK = b"HTTP/1.1 200 OK\r\n" + _SHOWN
+
+
+@pytest.fixture()
+def refused(tmp_path, monkeypatch, capsysbinary):
+    """``refused(*args, path="/")`` runs ``--compressed`` against :class:`_Refused`
+    from ``tmp_path``; returns the exit code and stdout."""
+    _Refused.seen = []
+    server = HTTPServer(("127.0.0.1", 0), _Refused)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.chdir(tmp_path)
+
+    def run(*args, path="/"):
+        url = "http://127.0.0.1:%d%s" % (server.server_address[1], path)
+        rc, out = _fallback(monkeypatch, capsysbinary, ["-s", "--compressed", *args, url])
+        return rc, out.out
+
+    yield run
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.mark.parametrize("flags", [["-i"], ["-I"], ["-D", "-"], ["-i", "-f"]], ids=" ".join)
+def test_a_refused_head_is_shown_up_to_the_line_past_the_limit(flags, refused):
+    assert refused(*flags) == (61, _OK)
+
+
+def test_a_refused_head_goes_to_the_files_asked_for(refused, tmp_path):
+    assert refused("-D", "head", "-o", "nobody") == (61, b"")
+    assert (tmp_path / "head").read_bytes() == _OK
+    assert not (tmp_path / "nobody").exists(), "no body came: curl makes no file"
+    assert refused("-i", "-o", "both") == (61, b"")
+    assert (tmp_path / "both").read_bytes() == _OK
+
+
+def test_a_refused_head_gives_w_and_c_only_what_came_before(refused, tmp_path):
+    spec = "%{http_code} %{num_headers} %{size_header} [%header{x-mid}%header{location}]"
+    assert refused("-w", spec, "-c", "jar") == (61, b"200 4 %d [1]" % len(_OK))
+    names = [l.split("\t")[5] for l in (tmp_path / "jar").read_text().splitlines() if l and not l.startswith("#")]
+    assert names == ["a"]
+
+
+def test_a_refused_redirect_is_not_followed(refused):
+    assert refused("-i", "-L", path="/hop") == (61, b"HTTP/1.1 302 Found\r\n" + _SHOWN)
+    assert _Refused.seen == ["/hop"]
+
+
 @pytest.mark.parametrize("size", [1, PIECE - 1, PIECE, PIECE + 1, 3 * PIECE, MIB])
 @pytest.mark.parametrize("layers", [1, 2])
 def test_the_decoder_hands_on_pieces_of_at_most_piece_bytes(size, layers):

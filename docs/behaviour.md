@@ -211,7 +211,7 @@ find duho when it is not installed.
     negative) or a NUL in a header exit 8. The body is delivered as it
     arrives, not held: `-N` writes each piece at once, `--compressed`
     decodes piece by piece (at most 5 content encodings, as in curl: exit 61
-    beyond; each layer passes on pieces of at most 16 KiB, so a small nested
+    beyond, with `-i` / `-I` / `-D` showing the head up to the line that went past; each layer passes on pieces of at most 16 KiB, so a small nested
     gzip body cannot grow in memory), `-T FILE` is read as it is sent, and nothing
     process-wide (`http.client`'s limits, `socket.getaddrinfo`) is changed
     for a transfer.
