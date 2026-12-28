@@ -129,4 +129,7 @@ class Follow(object):
             method=new_method,
         )
         hop.curl_removed = getattr(req, 'curl_removed', frozenset())
+        if data is None and req.data is not None and self.args.request and not self.args.upload_file:
+            # -X kept the method and the body is gone: curl sends no length, http.client would add 0.
+            hop.curl_removed |= {'content-length'}
         return hop

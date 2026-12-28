@@ -225,3 +225,32 @@ def test_the_form_pieces_curl_understands(server, tmp_path, monkeypatch, capsysb
     body = _seen(out)["body"]
     assert 'filename="semi;colon.txt"' in body and "Content-Type: text/plain;charset=utf-8" in body
     assert 'filename="a.json"' in body and "Content-Type: application/octet-stream" in body
+
+
+@pytest.mark.parametrize("code", [301, 302, 303, 307])
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH"])
+def test_a_forced_method_that_loses_its_body_at_a_redirect_sends_no_length(code, method, monkeypatch, capsysbinary):
+    seen = []
+
+    class _Moved(_Server):
+        def _answer(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            seen.append((self.command, self.headers.get_all("Content-Length"), body))
+            self.send_response(code if len(seen) < 3 else 200)
+            self.send_header("Location", "/%d" % len(seen))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        do_POST = do_PUT = do_PATCH = _answer
+
+    server = HTTPServer(("127.0.0.1", 0), _Moved)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = "http://127.0.0.1:%d/" % server.server_address[1]
+        rc, _ = _fallback(monkeypatch, capsysbinary, ["-s", "-L", "-X", method, "-d", "a=1", url])
+    finally:
+        server.shutdown()
+        server.server_close()
+    with_body = (method, ["3"], b"a=1")
+    later = with_body if code == 307 else (method, None, b"")
+    assert rc == 0 and seen == [with_body, later, later]

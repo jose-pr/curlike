@@ -71,7 +71,7 @@ find duho when it is not installed.
     the hop that set it; `-D` and `-i` show every hop's headers; `-e
     'URL;auto'` sets each later hop's Referer to the page it came from;
     301/302 turn a POST into a GET (`--post301`/`--post302` keep it), 303
-    anything but HEAD, 307/308 keep method and body, and `-X` stays forced. A
+    anything but HEAD, 307/308 keep method and body, and `-X` stays forced (with no `Content-Length` once the body is gone). A
     redirect to a scheme this command cannot fetch (`ftp://`, `ftps://`) is
     exit 1 (`Protocol "ftp" not supported or disabled in libcurl`); one that
     `--proto-redir` forbids (`file://`, `gopher://` by default) is exit 1
