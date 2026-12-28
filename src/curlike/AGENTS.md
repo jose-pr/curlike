@@ -344,8 +344,11 @@ syshttp's: its own API header documents them. curl's own variables
     written back as they came by `-i`, `-D` and `%header{}`, with the status
     line's HTTP version (`HTTP/1.0` for a 1.0 reply); `-w @file` is read and
     written as bytes. A URL with a space or a control character is exit 3
-    before anything is sent; non-ASCII characters in it are sent as their
-    percent-encoded UTF-8 (a host name as IDNA).
+    before anything is sent, the message naming the part at fault
+    (`curl: (3) URL rejected: Bad path`; a proxy URL the same, exit 5);
+    non-ASCII characters in it are sent as their percent-encoded UTF-8 (a host
+    name as IDNA). A `Location`'s control characters are percent-encoded and
+    followed, except in its userinfo, host and port (exit 3).
   - `-b` is a cookie file when it holds no `=` (`-` is stdin; a file that is
     not there holds nothing), else the cookie string; `-c -` writes the jar to
     stdout after the body, and a jar that cannot be written does not fail the

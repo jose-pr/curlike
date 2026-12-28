@@ -167,6 +167,10 @@ def _redirector(conn, head):
         if path == "/to-" + scheme:
             host = "" if scheme == "file" else "127.0.0.1:1"
             return _respond(conn, "302 Found", extra=["Location: %s://%s/x" % (scheme, host)])
+    if path == "/to-control":
+        return _respond(conn, "302 Found", extra=["Location: /p\tq?r\x01s"])
+    if path == "/to-spaced-host":
+        return _respond(conn, "302 Found", extra=["Location: http://a b/x"])
     if path == "/other":
         return _respond(conn, "302 Found", extra=["Location: http://localhost:%d/e" % port])
     if path == "/set-hop":
@@ -683,6 +687,16 @@ SINCE = {
     "agent proxy bearer CONNECT 407": (8, 20, 0),
     "--proxy-digest over CONNECT, wrong password": (8, 20, 0),
     "https proxy, CONNECT 407": (8, 20, 0),
+    # 8.23 says which part of a URL it could not read, and encodes a Location's control characters.
+    "proxy URL malformed": (8, 23, 0),
+    "3: space in the host": (8, 23, 0),
+    "3: space in the path": (8, 23, 0),
+    "3: space in the user": (8, 23, 0),
+    "3: leading space": (8, 23, 0),
+    "3: --url-query with a space": (8, 23, 0),
+    "5: -x not a URL, no scheme": (8, 23, 0),
+    "-L, control characters in Location": (8, 23, 0),
+    "-L, a space in Location's host": (8, 23, 0),
 }
 
 #: Scenarios a curl release answered wrongly and a later one fixed, as
@@ -1678,6 +1692,15 @@ SCENARIOS = [
         {},
     ),
     ("agent proxy dropped CONNECT", lambda w: w["ca"] + [S(w)], {"SYSHTTP_PROXY": "@proxy_drops"}, False, {}),
+    # What a URL is refused for, and a Location that needs encoding.
+    ("3: space in the host", lambda w: ["-w", "[%{exitcode}]", "http://a b/"], {}, False, {}),
+    ("3: space in the path", lambda w: [w["origin"] + "/a b"], {}, False, {}),
+    ("3: space in the user", lambda w: ["http://u x@h.test/"], {}, False, {}),
+    ("3: leading space", lambda w: [" " + w["origin"] + "/"], {}, False, {}),
+    ("3: --url-query with a space", lambda w: ["--url-query", "+a b", w["origin"] + "/"], {}, False, {}),
+    ("5: -x not a URL, no scheme", lambda w: ["-x", "not a url", X], {}, False, {}),
+    ("-L, control characters in Location", lambda w: ["-L", w["redirector"] + "/to-control"], {}, False, {}),
+    ("-L, a space in Location's host", lambda w: ["-L", w["redirector"] + "/to-spaced-host"], {}, False, {}),
 ]
 
 
@@ -1797,6 +1820,7 @@ def _messages(stderr):
 #: Scenarios where the words differ and why (the exit codes agree).
 STDERR_DIFFERS = {
     "--interface no such name": "curl reports a failed bind at connect time, naming the target",
+    "agent proxy malformed": "curl is handed the URL with a scheme added; curlike shows the variable as typed",
 }
 
 #: The messages were measured on this curl; an older one words some differently.

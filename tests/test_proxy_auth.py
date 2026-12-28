@@ -353,11 +353,11 @@ def test_the_proxy_syntax_message_hides_the_whole_userinfo(password, tail):
     from curlike import routing
     from curlike.errors import LocalError
 
-    for given in ("http://agent:%s@%s", "agent:%s@%s"):
+    for scheme in ("http://", ""):  # shown as typed, as curl shows it
         with pytest.raises(LocalError) as caught:
-            routing.check_proxy_syntax(given % (password, tail))
+            routing.check_proxy_syntax("%sagent:%s@%s" % (scheme, password, tail))
         message = str(caught.value)
-        assert message.startswith("Unsupported proxy syntax in 'http://***@%s': " % tail), message
+        assert message.startswith("Unsupported proxy syntax in '%s***@%s': " % (scheme, tail)), message
         assert "agent" not in message and password not in message, message
 
 

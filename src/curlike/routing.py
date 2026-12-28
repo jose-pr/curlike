@@ -13,6 +13,7 @@ from syshttp import proxy as agent_proxy
 from syshttp.env import HTTPEnv
 
 from .errors import EXIT_RESOLVE_PROXY, LocalError
+from .request import refusal_reason
 
 # The variables that name a proxy after SYSHTTP_PROXY.
 _FALLBACK_VARS = ('https_proxy', 'HTTPS_PROXY', 'http_proxy', 'HTTP_PROXY', 'all_proxy', 'ALL_PROXY')
@@ -202,23 +203,16 @@ def check_proxy_syntax(url):
     characters in it. The message names the URL with its userinfo hidden."""
     if not url:
         return
-    reason = None
     try:
         parts = urllib.parse.urlsplit(url if '://' in url else 'http://' + url)
+        parts.port  # raises for a port that is no number in range
+        authority = parts.netloc.rpartition('@')[2]
+        refused = not parts.hostname or any(c.isspace() or ord(c) < 32 for c in authority)
     except ValueError:
-        reason = 'Bad IPv6 address'
-    else:
-        try:
-            parts.port
-        except ValueError:
-            reason = 'Port number was not a decimal number between 0 and 65535'
-        if reason is None:
-            authority = parts.netloc.rpartition('@')[2]
-            if not parts.hostname or any(c.isspace() or ord(c) < 32 for c in authority):
-                reason = 'Malformed input to a URL function'
-    if reason is not None:
-        shown = _hide_userinfo(url if _SCHEME.match(url) else 'http://' + url)
-        raise LocalError(EXIT_RESOLVE_PROXY, "Unsupported proxy syntax in '%s': %s" % (shown, reason))
+        refused = True
+    if refused:
+        message = "Unsupported proxy syntax in '%s': %s" % (_hide_userinfo(url), refusal_reason(url))
+        raise LocalError(EXIT_RESOLVE_PROXY, message)
 
 
 def caller_url(url, plan):

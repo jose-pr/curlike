@@ -1,6 +1,7 @@
 """Request options: the URL and its query, the method, and the headers --
 the ones options imply, then ``-H`` on top."""
 
+import ipaddress
 import re
 import urllib.parse
 from typing import List, Optional
@@ -92,6 +93,104 @@ def check_glob(url):
 
 _URL_REFUSED = re.compile('[\x00-\x20\x7f]')
 
+#: A scheme as curl sees one: followed by ``:/``.
+_SCHEME_SLASHES = re.compile(r'[A-Za-z][A-Za-z0-9+.-]{0,39}:/+')
+#: What no host name, and since curl 8.23 no IPv6 zone id, may hold.
+_HOST_REFUSED = re.compile('[\x00-\x20\x7f!"#$%&\'()*+,/:;<=>?@\\[\\\\\\]^`{|}]')
+_BAD_PORT = 'Port number was not a decimal number between 0 and 65535'
+_BACKSLASH = 'Found a backslash where a forward slash was expected'
+
+
+def _port_reason(port, has_scheme):
+    if not port:
+        return None if has_scheme else _BAD_PORT
+    digits = re.match('[0-9]*', port).group()
+    rest = port[len(digits) :]
+    if port.startswith('\\'):
+        return _BACKSLASH
+    if not digits or int(digits) > 65535:
+        return _BAD_PORT
+    if rest:
+        return _BACKSLASH if rest.startswith('\\') else _BAD_PORT
+    return None
+
+
+def refusal_reason(url):
+    """curl's words for why it will not parse ``url``, which is refused
+    already: its parts are looked at in curl's order (user, password, port,
+    host, fragment, query, path)."""
+    scheme = _SCHEME_SLASHES.match(url)
+    rest = url[scheme.end() :] if scheme else url
+    if url[:5].lower() == 'file:':
+        return _after_host_reason('/' + rest)  # no host: it is all path
+    authority = re.split('[/?#]', rest, maxsplit=1)[0]
+    tail = rest[len(authority) :]
+    login, at, hostport = authority.partition('@')
+    if not at:
+        hostport = login
+    else:
+        user, _, password = login.partition(':')
+        if _URL_REFUSED.search(user):
+            return 'Bad user'
+        if _URL_REFUSED.search(password):
+            return 'Bad password'
+    if hostport.startswith('['):
+        end = hostport.find(']', 1)
+        if end < 0:
+            return 'Bad IPv6 address'
+        host, port = hostport[: end + 1], hostport[end + 1 :]
+        if port and not port.startswith(':'):
+            return _BAD_PORT
+        colon, port = port[:1], port[1:]
+    else:
+        host, colon, port = hostport.partition(':')
+    if not host:
+        return 'No host present'
+    wrong_port = _port_reason(port, scheme is not None) if colon else None
+    if wrong_port:
+        return wrong_port
+    host = urllib.parse.unquote(host)
+    if host.startswith('['):
+        if not _ipv6_accepted(host):
+            return 'Bad IPv6 address'
+    elif _HOST_REFUSED.search(host) or host == '.' or host.endswith('..'):
+        return 'Bad hostname'
+    return _after_host_reason(tail)
+
+
+def _after_host_reason(tail):
+    """:func:`refusal_reason` for what follows the host."""
+    tail, mark, fragment = tail.partition('#')
+    if mark and fragment and _URL_REFUSED.search(fragment):
+        return 'Bad fragment'
+    path, mark, query = tail.partition('?')
+    if mark and query and _URL_REFUSED.search(query):
+        return 'Bad query'
+    if len(path) > 1 and _URL_REFUSED.search(path):
+        return 'Bad path'
+    return 'Malformed input to a URL function'
+
+
+def _ipv6_accepted(host):
+    """Is ``[address]`` or ``[address%zone]`` one curl takes?"""
+    address, percent, zone = host[1:-1].partition('%')
+    if percent:
+        if zone.startswith('25') and len(zone) > 2:
+            zone = zone[2:]
+        if not zone or _HOST_REFUSED.search(zone):
+            return False
+    try:
+        ipaddress.IPv6Address(address)
+    except ValueError:
+        return False
+    return True
+
+
+def check_characters(url):
+    """curl's exit 3 for a URL holding a space or a control character."""
+    if _URL_REFUSED.search(url):
+        raise LocalError(EXIT_URL, 'URL rejected: %s' % refusal_reason(url))
+
 
 def encode_non_ascii(url):
     """``url`` with every non-ASCII character in its path, query and
@@ -124,25 +223,21 @@ def check_url(url):
     port out of range, no host). A scheme curl speaks and the fallback does
     not raises ``NotImplementedError``."""
     scheme = url.split('://', 1)[0].lower()
-    if _URL_REFUSED.search(url):
-        raise LocalError(EXIT_URL, 'URL rejected: Malformed input to a URL function')
+    check_characters(url)
     if scheme not in SCHEMES:
         if scheme in CURL_SCHEMES:
             raise NotImplementedError('Unsupported protocol: %s' % scheme)
         raise LocalError(EXIT_PROTOCOL, 'Protocol "%s" not supported' % scheme)
     try:
         parts = urllib.parse.urlsplit(url)
-    except ValueError as exc:
-        raise LocalError(
-            EXIT_URL,
-            'URL rejected: %s' % ('Bad IPv6 address' if 'IPv6' in str(exc) else 'Malformed input to a URL function'),
-        )
-    try:
-        parts.port
+        parts.port  # raises for a port that is no number in range
     except ValueError:
-        raise LocalError(EXIT_URL, 'URL rejected: Port number was not a decimal number between 0 and 65535')
+        raise LocalError(EXIT_URL, 'URL rejected: %s' % refusal_reason(url))
     if not parts.hostname:
-        raise LocalError(EXIT_URL, 'URL rejected: No host part in the URL')
+        raise LocalError(EXIT_URL, 'URL rejected: No host present')
+    host = parts.netloc.rpartition('@')[2]
+    if host.startswith('[') and '%' in host and not _ipv6_accepted(host[: host.find(']') + 1]):
+        raise LocalError(EXIT_URL, 'URL rejected: Bad IPv6 address')
 
 
 #: Every protocol curl knows, for --proto's names (``all`` is all of them).
@@ -357,7 +452,9 @@ class RequestArgs(Group):
         url = self.remember_auth_url(url)  # user:pw@ -> credentials
         if not self.path_as_is:
             url = normalize_path(url)
-        return add_query(url, [url_encoded(q, self.read_data, raw_plus=True) for q in self.url_query or []])
+        url = add_query(url, [url_encoded(q, self.read_data, raw_plus=True) for q in self.url_query or []])
+        check_characters(url)  # --url-query +DATA goes in as it stands
+        return url
 
     def check_protocol(self, url, redirect=False):
         """curl's exit 1 for a URL --proto (or, on a redirect, --proto-redir)

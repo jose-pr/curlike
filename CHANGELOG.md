@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A URL or proxy that cannot be read is refused in curl 8.23's words, naming the part at fault
+  (`Bad hostname`, `Bad user`, `Bad path`, …) instead of `Malformed input to a URL function`; a
+  proxy is shown as typed. A URL with no host is `No host present`.
+- A space `-G` or `--url-query +DATA` puts in the query is exit 3 (`Bad query`), not exit 8.
+- `-L` percent-encodes a `Location`'s control characters and follows it, as curl 8.23 does; one
+  in its host is exit 3.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.

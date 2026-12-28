@@ -49,7 +49,7 @@ from .errors import (
     WriteFailure,
 )
 from .output import notice_lines
-from .request import has_header
+from .request import check_characters, has_header
 from .response import ResponseRefused
 from .redirects import REDIRECT_CODES, Follow, max_redirs, origin
 from .challenge import ChallengeAuth, ChallengeHandler
@@ -786,6 +786,7 @@ def run(args):
         url, upload = args.build_upload(url)
         if args.get:
             url, body = args.query_url(url, body), None
+            check_characters(url)
         if form is not None:
             body, form_type = form
             if not has_header(headers, 'content-type'):

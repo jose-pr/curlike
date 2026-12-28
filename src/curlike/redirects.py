@@ -17,11 +17,12 @@ Checked against curl 8.21:
   proxy handler adds per hop.
 """
 
+import re
 import urllib.parse
 import urllib.request
 
 from .errors import EXIT_PROTOCOL, EXIT_URL, LocalError
-from .request import _URL_REFUSED, encode_non_ascii, normalize_path
+from .request import _URL_REFUSED, encode_non_ascii, normalize_path, refusal_reason
 from .routing import caller_url
 
 #: The statuses that name another URL to fetch.
@@ -55,6 +56,25 @@ def _without_credentials(url):
     return urllib.parse.urlunsplit(parts._replace(netloc=parts.netloc.rsplit('@', 1)[1]))
 
 
+#: A Location's scheme and authority, when it has one.
+_AUTHORITY = re.compile(r'(?:[A-Za-z][A-Za-z0-9+.-]*:)?//+[^/?#]*')
+_CONTROL = re.compile('[\x00-\x1f\x7f]')
+
+
+def _readable(location):
+    """``location`` as curl reads it: control characters percent-encoded,
+    except in the userinfo, host and port, where they and spaces are refused."""
+    match = _AUTHORITY.match(location)
+    head = match.group() if match else ''
+    if _URL_REFUSED.search(head):
+        reason = refusal_reason('http:' + head if head.startswith('//') else head)
+        # curl takes a space in the userinfo here and refuses it on connecting.
+        late = reason in ('Bad user', 'Bad password') and not _CONTROL.search(head)
+        where = 'URL rejected' if late else 'The redirect target URL could not be parsed'
+        raise LocalError(EXIT_URL, '%s: %s' % (where, reason))
+    return head + _CONTROL.sub(lambda found: '%%%02X' % ord(found.group()), location[len(head) :])
+
+
 def max_redirs(args):
     """The hop limit: ``--max-redirs`` (``-1`` is unlimited, as ``None`` here), else 50."""
     limit = DEFAULT_MAX_REDIRS if args.max_redirs is None else args.max_redirs
@@ -78,9 +98,7 @@ class Follow(object):
     def next_request(self, req, previous_url, code, location):
         """The request that follows ``req`` (sent as ``previous_url``) after a
         ``code`` answer naming ``location``."""
-        newurl = urllib.parse.urljoin(previous_url, location).replace(' ', '%20')
-        if _URL_REFUSED.search(newurl):
-            raise LocalError(EXIT_URL, 'The redirect target URL could not be parsed: Malformed input to a URL function')
+        newurl = urllib.parse.urljoin(previous_url, _readable(location)).replace(' ', '%20')
         newurl = encode_non_ascii(newurl)
         self.args.check_protocol(newurl, redirect=True)  # --proto / --proto-redir: exit 1
         scheme = newurl.split('://', 1)[0].lower()

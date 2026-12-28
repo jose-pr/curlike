@@ -25,6 +25,7 @@ from test_proxy_auth import _clean_env, _fallback  # noqa: F401  (autouse fixtur
 
 class _Edge(BaseHTTPRequestHandler):
     seen = []
+    location = "/x"  # where /goto redirects to
 
     def _reply(self, status, body=b"", extra=()):
         self.send_response(status)
@@ -43,6 +44,8 @@ class _Edge(BaseHTTPRequestHandler):
             return self._reply(404, b"nope")
         if self.path == "/redirect":
             return self._reply(302, b"", [("Location", "/x")])
+        if self.path == "/goto":
+            return self._reply(302, b"", [("Location", _Edge.location)])
         if self.path == "/loop":
             return self._reply(302, b"", [("Location", "/loop")])
         if self.path == "/gz":
