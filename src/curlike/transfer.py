@@ -526,7 +526,7 @@ def follow(args, opener, req, transfer):
             resp, status = exc, exc.code
             transfer.responded(getattr(exc, 'fp', None))
         previous = transfer.sent[-1][0] if transfer.sent else transfer.target
-        args.learn_cookies(previous, list(resp.headers.items()) if resp.headers else [])
+        args.learn_cookies(caller_url(previous, transfer.plan), list(resp.headers.items()) if resp.headers else [])
         location = resp.headers.get('Location') if resp.headers else None
         if following is None or status not in REDIRECT_CODES or not location:
             return resp, status

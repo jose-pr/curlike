@@ -6,11 +6,18 @@ client uses."""
 import os
 import shutil
 import sys
+import time
 import urllib.parse
 from pathlib import Path
 from typing import Optional
 
-from syshttp.cookies import cookie_applies, load_netscape, save_netscape, set_cookie_specs
+from syshttp.cookies import (
+    cookie_applies,
+    cookie_may_be_set,
+    load_netscape,
+    save_netscape,
+    set_cookie_specs,
+)
 
 from .args import Group
 
@@ -92,13 +99,18 @@ class CookieArgs(Group):
     def learn_cookies(self, url, header_items):
         """The ``Set-Cookie`` headers of the response to ``url`` (as the
         caller named it), into the engine: a cookie replaces one of the same
-        domain, path and name, and one the server expires is dropped."""
+        domain, path and name, and one the server expires is dropped. Plain
+        http (loopback apart) neither sets, replaces nor deletes a Secure one."""
         if not self.cookie_engine():
             return
         rows = self._rows()
         values = [v for k, v in header_items if k.lower() == 'set-cookie']
         parts = urllib.parse.urlsplit(url)
         for cookie, gone in set_cookie_specs(values, parts.hostname or '', request_path=parts.path or '/'):
+            now = time.time()
+            stored = (row for row in rows.values() if not row.expires or row.expires > now)
+            if not cookie_may_be_set(cookie, url, stored, curl_paths=True):
+                continue
             key = (cookie.domain, cookie.path, cookie.name)
             if gone:
                 rows.pop(key, None)

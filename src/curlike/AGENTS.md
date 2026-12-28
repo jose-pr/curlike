@@ -350,7 +350,9 @@ syshttp's: its own API header documents them. curl's own variables
     dot or the `TRUE` flag covers subdomains), path, `Secure` only over https,
     not expired, `#HttpOnly_` rows included — so a jar with several hosts never
     leaks one host's cookies to another. `-c` writes the origin's cookies with
-    their expiry and `HttpOnly`, on top of what `-b` read.
+    their expiry and `HttpOnly`, on top of what `-b` read. Over plain http (localhost and a loopback address
+    apart) a response neither sets a `Secure` cookie nor replaces or deletes one, by any cookie of its name whose
+    domain covers or is covered and whose path agrees over the stored one's first segment, as curl.
   - `-I` prints the headers by itself (`-I -X POST` sends POST); `-i` adds them
     to a body. Two URLs, an unknown option or a missing option value is exit 2
     in curl's two lines (the message and the `--help` hint), not argparse's
