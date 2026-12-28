@@ -3,6 +3,7 @@ transfer, from syshttp's proxy map), the handler that applies it to every
 hop, and the caller's view of a URL a prefix gateway rewrote."""
 
 import base64
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -14,7 +15,7 @@ from syshttp.env import HTTPEnv
 from .errors import EXIT_RESOLVE_PROXY, LocalError
 
 # The variables that name a proxy after SYSHTTP_PROXY.
-_FALLBACK_VARS = ('HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy')
+_FALLBACK_VARS = ('https_proxy', 'HTTPS_PROXY', 'http_proxy', 'HTTP_PROXY', 'all_proxy', 'ALL_PROXY')
 # curl reads the lower-case spelling first.
 _NO_PROXY_VARS = ('no_proxy', 'NO_PROXY')
 
@@ -24,6 +25,8 @@ def configured_text(env=None):
     variable, each under the first prefix that sets one), as typed, or
     ``None``: what curl's exit 5 checks."""
     env = HTTPEnv() if env is None else env
+    if os.name != 'nt' and 'HTTP_PROXY' in env.environ:
+        env = HTTPEnv(env.prefixes, {k: v for k, v in env.environ.items() if k != 'HTTP_PROXY'})
     return env.get(agent_proxy.PROXY) or env.get(*_FALLBACK_VARS)
 
 
@@ -149,7 +152,10 @@ def plan(proxy=None, noproxy=None, proxy_user=None, *, url, env=None):
         # No bypass in the map, loopback included (curl proxies it): a plan is
         # kept for the redirect hops, whose hosts the plan's own list decides.
         entry = first_entry(
-            agent_proxy.proxy_map(proxy_url(proxy), '<-loopback>', proxy_user, env=HTTPEnv(env.prefixes, environ)), url
+            agent_proxy.proxy_map(
+                proxy_url(proxy), '<-loopback>', proxy_user, env=HTTPEnv(env.prefixes, environ), curl_variables=True
+            ),
+            url,
         )
     except ValueError as exc:
         message = str(exc)

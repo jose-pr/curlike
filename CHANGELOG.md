@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.
+- The proxy variables are read as curl reads them: the lowercase spelling first, and the
+  unprefixed `HTTP_PROXY` on Windows only, as anywhere else a CGI request's `Proxy` header
+  sets it.
 
 ## [0.1.0] - 2026-10-20
 

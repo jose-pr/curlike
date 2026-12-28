@@ -17,8 +17,11 @@ find duho when it is not installed.
   documents them), then the request scheme's `*_PROXY` variable, then the
   system's configuration for each URL on the command line (WinHTTP,
   CFNetwork, libproxy, PAC, WPAD; `SYSHTTP_SYSTEM_PROXY=0` turns it off; with
-  `HTTP_PROXY_AUTH` as its header). Of a list the first proxy that accepts a
-  connection is used; when none does and the list holds no DIRECT, exit 7
+  `HTTP_PROXY_AUTH` as its header). The variables are read as curl reads
+  them: the lowercase spelling first, and the unprefixed `HTTP_PROXY` only on
+  Windows (a CGI server sets it from a request's `Proxy` header). Of a list the
+  first proxy that accepts a connection is used; when none does and the list
+  holds no DIRECT, exit 7
   (`curl: (7) no proxy of the list is reachable: …`); a lone proxy is not
   probed. **Every redirect hop** is decided again (proxied, or direct without
   the credential for a `NO_PROXY` host); loopback is proxied unless listed, as

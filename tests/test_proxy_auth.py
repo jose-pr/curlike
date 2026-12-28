@@ -9,6 +9,7 @@ the prefix gateway, ``hello`` that it went direct.
 """
 
 import base64
+import os
 import socket
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -183,13 +184,34 @@ def test_fallback_sends_the_configured_header(target, proxy, monkeypatch, capsys
 
 
 def test_fallback_http_proxy_auth_goes_to_the_machine_proxy_only(target, proxy, monkeypatch, capsysbinary):
-    monkeypatch.setenv("HTTP_PROXY", "http://" + proxy)
+    monkeypatch.setenv("HTTP_PROXY" if os.name == "nt" else "http_proxy", "http://" + proxy)
     monkeypatch.setenv("HTTP_PROXY_AUTH", BASIC)
     rc, out = _fallback(monkeypatch, capsysbinary, ["-s", target + "/x"])
     assert rc == 0 and out.out == b"via-proxy"
     monkeypatch.setenv("SYSHTTP_PROXY", "http://" + proxy)
     rc, out = _fallback(monkeypatch, capsysbinary, ["-s", target + "/x"])
     assert _Proxy.seen[-1][1] is None, "SYSHTTP_PROXY's credential is SYSHTTP_PROXY_AUTH, not the machine's"
+
+
+@pytest.mark.parametrize("malformed", [False, True])
+def test_uppercase_http_proxy_applies_only_on_windows(malformed, target, proxy, monkeypatch, capsysbinary):
+    monkeypatch.setenv("HTTP_PROXY", "http://[bad" if malformed else "http://agent:s3cret@" + proxy)
+    rc, out = _fallback(monkeypatch, capsysbinary, ["-s", target + "/x"])
+    if os.name != "nt":
+        assert rc == 0 and out.out == b"hello"
+        assert not _Proxy.seen
+    elif malformed:
+        assert rc == 5
+    else:
+        assert rc == 0 and out.out == b"via-proxy"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="environment names are case-insensitive")
+def test_lowercase_all_proxy_wins_in_syntax_check_too(target, proxy, monkeypatch, capsysbinary):
+    monkeypatch.setenv("ALL_PROXY", "http://[bad")
+    monkeypatch.setenv("all_proxy", "http://agent:s3cret@" + proxy)
+    rc, out = _fallback(monkeypatch, capsysbinary, ["-s", target + "/x"])
+    assert rc == 0 and out.out == b"via-proxy"
 
 
 def test_fallback_url_userinfo_as_basic(target, proxy, monkeypatch, capsysbinary):
@@ -371,7 +393,7 @@ def test_a_proxy_url_with_a_path_is_still_the_proxy(tail, target, proxy, monkeyp
     assert _Proxy.seen[-1] == (target + "/x", BASIC)
 
 
-@pytest.mark.parametrize("variable", ["SYSHTTP_PROXY", "HTTP_PROXY", "http_proxy", "ALL_PROXY"])
+@pytest.mark.parametrize("variable", ["SYSHTTP_PROXY", "http_proxy", "ALL_PROXY"])
 def test_a_configured_proxy_url_with_a_path_is_still_the_proxy(variable, target, proxy, monkeypatch, capsysbinary):
     monkeypatch.setenv(variable, "http://agent:s3cret@" + proxy + "/path")
     rc, out = _fallback(monkeypatch, capsysbinary, ["-sS", target + "/x"])
@@ -451,7 +473,7 @@ def test_a_prefix_list_reads_each_variable_under_the_first_prefix_that_sets_it(
     target, proxy, monkeypatch, capsysbinary
 ):
     monkeypatch.setenv("SYSHTTP_PREFIX", "AGENTS_:")
-    monkeypatch.setenv("HTTP_PROXY", _dead_proxy())
+    monkeypatch.setenv("http_proxy", _dead_proxy())
     monkeypatch.setenv("AGENTS_HTTP_PROXY", "http://agent:s3cret@" + proxy)
     rc, out = _fallback(monkeypatch, capsysbinary, ["-s", target + "/x"])
     assert rc == 0 and out.out == b"via-proxy", "the prefixed variable comes first"

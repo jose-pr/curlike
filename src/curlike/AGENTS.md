@@ -94,8 +94,11 @@ syshttp's: its own API header documents them. curl's own variables
   documents them), then the request scheme's `*_PROXY` variable, then the
   system's configuration for each URL on the command line (WinHTTP,
   CFNetwork, libproxy, PAC, WPAD; `SYSHTTP_SYSTEM_PROXY=0` turns it off; with
-  `HTTP_PROXY_AUTH` as its header). Of a list the first proxy that accepts a
-  connection is used; when none does and the list holds no DIRECT, exit 7
+  `HTTP_PROXY_AUTH` as its header). The variables are read as curl reads
+  them: the lowercase spelling first, and the unprefixed `HTTP_PROXY` only on
+  Windows (a CGI server sets it from a request's `Proxy` header). Of a list the
+  first proxy that accepts a connection is used; when none does and the list
+  holds no DIRECT, exit 7
   (`curl: (7) no proxy of the list is reachable: …`); a lone proxy is not
   probed. **Every redirect hop** is decided again (proxied, or direct without
   the credential for a `NO_PROXY` host); loopback is proxied unless listed, as
@@ -396,7 +399,7 @@ syshttp's: its own API header documents them. curl's own variables
 | --- | --- | --- |
 | `SYSHTTP_PREFIX` | the prefixes every variable below but `CURL_CA_BUNDLE` is read under, `:`-separated, each literal; read as written | none (the names as written) |
 | `SYSHTTP_PROXY`, `SYSHTTP_PROXY_AUTH`, `SYSHTTP_PROXY_AUTH_HEADER`, `SYSHTTP_PROXY_TYPE`, `SYSHTTP_SYSTEM_PROXY` | syshttp's proxy, its credential, kind and system lookup | as syshttp documents them |
-| `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` (either case), `NO_PROXY` / `no_proxy`, `HTTP_PROXY_AUTH` | the machine's proxy, its bypass list and credential | none |
+| `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` (either case, lowercase first; the unprefixed upper-case `HTTP_PROXY` on Windows only), `NO_PROXY` / `no_proxy`, `HTTP_PROXY_AUTH` | the machine's proxy, its bypass list and credential | none |
 | `CURLIKE_PYLIB` | paths (`os.pathsep`-separated) to find duho in when it is not installed: for a host tool that runs curlike from a zipapp (`.pyz`) or a vendored directory | none |
 | `CURL_CA_BUNDLE` | curlike's CA bundle, as in curl; read as written, under no prefix | the OS trust store |
 

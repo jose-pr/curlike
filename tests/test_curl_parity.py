@@ -1576,6 +1576,9 @@ SCENARIOS = [
     ("CONNECT tunnelled, untrusted", lambda w: ["-x", P(w, "proxy"), "-U", "agent:s3cret", S(w)], {}, True, {}),
     # The agent proxy (SYSHTTP_PROXY): a launcher hands it to real curl as
     # --proxy / --proxy-header; curlike applies it itself.
+    # curl reads the upper-case spelling for an http URL on Windows only.
+    ("HTTP_PROXY, an http URL", lambda w: [w["echo"] + "/s"], {"HTTP_PROXY": "@dead"}, False, {}),
+    ("http_proxy, an http URL", lambda w: [w["echo"] + "/s"], {"http_proxy": "@dead"}, False, {}),
     ("agent proxy", lambda w: [X], {"SYSHTTP_PROXY": "@proxy", "SYSHTTP_PROXY_AUTH": BASIC}, False, {}),
     (
         "agent proxy, wrong credential",
