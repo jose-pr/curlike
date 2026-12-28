@@ -30,7 +30,9 @@ NO_CLOBBER_TRIES = 100
 
 _SIZE = re.compile(r'^\s*(\d+)\s*([kKmMgG]?)\s*$')
 _DISPOSITION_NAME = re.compile(r'''(?:^|;)\s*filename\s*=\s*("([^"]*)"|[^;\s]+)''', re.IGNORECASE)
-_RESERVED = re.compile(r'^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\..*)?$', re.IGNORECASE)
+# A name that is a device by itself, and the stem that makes curl rewrite a name with an extension.
+_DEVICE = re.compile(r'^(CON|PRN|AUX|NUL|CLOCK\$|CONIN\$|CONOUT\$|(COM|LPT)[0-9\u00b9\u00b2\u00b3])$', re.IGNORECASE)
+_DEVICE_STEM = re.compile(r'^(CON|PRN|AUX|NUL|CLOCK\$|(COM|LPT)[1-9]) *\.', re.IGNORECASE)
 
 
 def parse_size(value):
@@ -61,9 +63,15 @@ def parse_time(value):
 
 def windows_name(name):
     """``name`` as curl makes it a Windows file name: ``<>:"|?*`` and control
-    characters become ``_`` and a reserved device name gets a ``_`` in front."""
+    characters become ``_``, a device name gets a ``_`` in front, and in a
+    device name with an extension the first dot becomes ``_``."""
     name = re.sub(r'[<>:"|?*\x00-\x1f]', '_', name)
-    return '_' + name if _RESERVED.match(name) else name
+    trimmed = name.rstrip(' .')  # Windows drops these, so "NUL ." names the device
+    if _DEVICE.match(trimmed):
+        return '_' + trimmed
+    if _DEVICE_STEM.match(trimmed):
+        return trimmed.replace('.', '_', 1)
+    return name
 
 
 def disposition_name(header_items):

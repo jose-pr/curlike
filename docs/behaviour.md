@@ -91,7 +91,7 @@ find duho when it is not installed.
     range is exit 33, a 416 means already complete); `-J` takes the
     `Content-Disposition` `filename=` (at a parameter's start) without its
     directories, as a Windows name curl would make it (`:<>"|?*` become `_`,
-    a device name like `CON` gets a `_`), and never overwrites (exit 23); `-O`
+    a device name like `CON` gets a `_` in front, and `NUL.txt` is written `NUL_txt`), and never overwrites (exit 23); `-O`
     names the file after the URL's last non-empty path segment as written
     (a backslash separates, `.` and `..` resolve, nothing is percent-decoded:
     `%2F` stays three characters), so it never leaves the current or

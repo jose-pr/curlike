@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.
+- On Windows `-O` and `-J` name a device name with an extension as curl does (`NUL.txt` is
+  written `NUL_txt`), and `CONIN$`, `CONOUT$`, `CLOCK$` and `COM¹` never name the device.
 - A lone `\r` in a `-b` cookie file no longer starts a new row: what follows it on its line is
   ignored, as curl does.
 - The proxy variables are read as curl reads them: the lowercase spelling first, and the
