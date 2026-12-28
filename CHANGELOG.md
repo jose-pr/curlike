@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A space `-G` or `--url-query +DATA` puts in the query is exit 3 (`Bad query`), not exit 8.
 - `-L` percent-encodes a `Location`'s control characters and follows it, as curl 8.23 does; one
   in its host is exit 3.
+- `-w '%{redirect_url}'` leaves out the target's `user:password@`, as curl 8.23 does.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.

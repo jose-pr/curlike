@@ -67,6 +67,24 @@ def test_a_control_character_in_a_location_is_percent_encoded(origin, monkeypatc
 
 
 @pytest.mark.parametrize(
+    "location,shown",
+    [
+        ("http://u:pw@h.test/a", "http://h.test/a"),
+        ("http://u@h.test/a", "http://h.test/a"),
+        ("ftp://u:pw@h.test/a", "ftp://h.test/a"),
+        ("http://u:pw@h.test/a b", "http://u:pw@h.test/a b"),  # not readable: as written
+        ("http://u:pw@h.test:99999/a", "http://u:pw@h.test:99999/a"),
+        ("/a\tb", "{origin}/a%09b"),
+        ("mailto:a@b", "mailto:a@b"),
+    ],
+)
+def test_redirect_url_leaves_out_the_credentials(origin, monkeypatch, capsysbinary, location, shown):
+    _Edge.location = location
+    rc, out = _fallback(monkeypatch, capsysbinary, ["-sS", "-w", "%{redirect_url}", origin + "/goto"])
+    assert (rc, out.out.decode()) == (0, shown.replace("{origin}", origin))
+
+
+@pytest.mark.parametrize(
     "location,message",
     [
         ("http://a b/x", "The redirect target URL could not be parsed: Bad hostname"),

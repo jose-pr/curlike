@@ -169,6 +169,8 @@ def _redirector(conn, head):
             return _respond(conn, "302 Found", extra=["Location: %s://%s/x" % (scheme, host)])
     if path == "/to-control":
         return _respond(conn, "302 Found", extra=["Location: /p\tq?r\x01s"])
+    if path == "/to-userinfo":
+        return _respond(conn, "302 Found", extra=["Location: http://u:pw@127.0.0.1:%d/x" % port])
     if path == "/to-spaced-host":
         return _respond(conn, "302 Found", extra=["Location: http://a b/x"])
     if path == "/other":
@@ -697,6 +699,8 @@ SINCE = {
     "5: -x not a URL, no scheme": (8, 23, 0),
     "-L, control characters in Location": (8, 23, 0),
     "-L, a space in Location's host": (8, 23, 0),
+    "-w redirect_url, a Location with credentials": (8, 23, 0),
+    "-w redirect_url, a control character in Location": (8, 23, 0),
 }
 
 #: Scenarios a curl release answered wrongly and a later one fixed, as
@@ -1701,6 +1705,20 @@ SCENARIOS = [
     ("5: -x not a URL, no scheme", lambda w: ["-x", "not a url", X], {}, False, {}),
     ("-L, control characters in Location", lambda w: ["-L", w["redirector"] + "/to-control"], {}, False, {}),
     ("-L, a space in Location's host", lambda w: ["-L", w["redirector"] + "/to-spaced-host"], {}, False, {}),
+    (
+        "-w redirect_url, a Location with credentials",
+        lambda w: ["-w", "%{redirect_url}", w["redirector"] + "/to-userinfo"],
+        {},
+        False,
+        {},
+    ),
+    (
+        "-w redirect_url, a control character in Location",
+        lambda w: ["-w", "%{redirect_url}", w["redirector"] + "/to-control"],
+        {},
+        False,
+        {},
+    ),
 ]
 
 

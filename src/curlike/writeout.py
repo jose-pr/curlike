@@ -13,6 +13,7 @@ from typing import Optional
 from ._duho import Meta, Arg
 from .args import Group, first_header, read_failure
 from .errors import EXIT_READ, EarlyExit
+from .redirects import would_redirect_to
 from .request import CURL_VERSION
 from .routing import caller_url
 
@@ -170,7 +171,7 @@ def write_out_values(args, transfer, exitcode):
     effective = caller_url(sent_url, transfer.plan)
     headers = [(raw_header_text(k), raw_header_text(v)) for k, v in transfer.header_items]
     location = first_header(headers, 'location')
-    redirect = urllib.parse.urljoin(effective, location) if location and 300 <= transfer.status < 400 else ''
+    redirect = would_redirect_to(effective, location) if location and 300 <= transfer.status < 400 else ''
     # curl reports the whole elapsed time as start-transfer when nothing answered.
     first_byte = total if transfer.first_byte is None else transfer.first_byte - transfer.started
 

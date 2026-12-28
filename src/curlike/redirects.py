@@ -59,6 +59,7 @@ def _without_credentials(url):
 #: A Location's scheme and authority, when it has one.
 _AUTHORITY = re.compile(r'(?:[A-Za-z][A-Za-z0-9+.-]*:)?//+[^/?#]*')
 _CONTROL = re.compile('[\x00-\x1f\x7f]')
+_ABSOLUTE = re.compile(r'[A-Za-z][A-Za-z0-9+.-]*:')
 
 
 def _readable(location):
@@ -72,7 +73,30 @@ def _readable(location):
         late = reason in ('Bad user', 'Bad password') and not _CONTROL.search(head)
         where = 'URL rejected' if late else 'The redirect target URL could not be parsed'
         raise LocalError(EXIT_URL, '%s: %s' % (where, reason))
-    return head + _CONTROL.sub(lambda found: '%%%02X' % ord(found.group()), location[len(head) :])
+    return head + _encode_controls(location[len(head) :])
+
+
+def _encode_controls(text):
+    return _CONTROL.sub(lambda found: '%%%02X' % ord(found.group()), text)
+
+
+def would_redirect_to(url, location):
+    """``%{redirect_url}`` for ``location`` answered to ``url``: the target,
+    without its userinfo when curl 8.23 can read it, else as it is written."""
+    if _ABSOLUTE.match(location):
+        if _URL_REFUSED.search(location):
+            return location
+    elif not _AUTHORITY.match(location):
+        location = _encode_controls(location)
+    target = urllib.parse.urljoin(url, location)
+    if _URL_REFUSED.search(target):
+        return target
+    try:
+        parts = urllib.parse.urlsplit(target)
+        parts.port  # raises for a port that is no number in range
+    except ValueError:
+        return target
+    return _without_credentials(target)
 
 
 def max_redirs(args):
