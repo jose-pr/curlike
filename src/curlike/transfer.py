@@ -56,7 +56,6 @@ from .challenge import ChallengeAuth, ChallengeHandler
 from .connector import ConnectHTTPHandler, ConnectHTTPSHandler, Socks
 from .routing import AgentProxyHandler, caller_url, check_proxy_syntax, configured_text, userinfo
 from .routing import plan as proxy_plan
-from .tls import UnusableContext
 
 #: The shim's own version line (``-V``); real curl answers when it is present.
 SHIM_VERSION = 'curl 0.0.0-curlike-shim (python %d.%d, urllib) -- curlike fallback' % sys.version_info[:2]
@@ -823,12 +822,7 @@ def run(args):
             if data is not None and limited:
                 headers.setdefault('Content-Length', str(len(data)))
                 data = PacedBody(data, limited)
-        try:
-            context = args.ssl_context()
-        except LocalError as exc:
-            # curl loads these files during the TLS handshake: an http://
-            # transfer never notices, and an https one fails after connecting.
-            context = UnusableContext(exc)
+        context = args.context_for('', args.caller_ssl_context)
     except LocalError as exc:
         rc = fail(args, transfer, exc.code, str(exc))
         args.report(tokens, transfer, rc)

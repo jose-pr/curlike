@@ -188,8 +188,10 @@ class UnusableContext(object):
         raise self.error
 
 
-#: The origin flags a caller's ``ssl_context`` replaces: (attribute, flag).
-ORIGIN_TLS_FLAGS = (
+#: The options that shape a context, which a caller's own context replaces:
+#: (attribute, flag) of the origin's. An https:// proxy's are the ``proxy_`` /
+#: ``--proxy-`` ones that exist (it takes no ``--tlsv1.x`` or ``--tls-max``).
+TLS_FLAGS = (
     ('insecure', '-k'),
     ('cacert', '--cacert'),
     ('capath', '--capath'),
@@ -205,18 +207,18 @@ ORIGIN_TLS_FLAGS = (
     ('tlsv1_3', '--tlsv1.3'),
     ('tls_max', '--tls-max'),
 )
-#: The same for a caller's ``proxy_ssl_context``.
-PROXY_TLS_FLAGS = (
-    ('proxy_insecure', '--proxy-insecure'),
-    ('proxy_cacert', '--proxy-cacert'),
-    ('proxy_capath', '--proxy-capath'),
-    ('proxy_cert', '--proxy-cert'),
-    ('proxy_key', '--proxy-key'),
-    ('proxy_pass', '--proxy-pass'),
-    ('proxy_ciphers', '--proxy-ciphers'),
-    ('proxy_crlfile', '--proxy-crlfile'),
-    ('proxy_tlsv1', '--proxy-tlsv1'),
-)
+
+
+def _attribute(side, name):
+    """The attribute of option ``name`` for ``side``: ``''``, the origin, or ``'proxy_'``."""
+    return side + name.rstrip('_') if side else name
+
+
+def _flag(side, flag):
+    """The origin's ``flag`` as ``side`` spells it."""
+    if not side:
+        return flag
+    return '--proxy-' + ('insecure' if flag == '-k' else flag[2:])
 
 
 class TLSArgs(Group):
@@ -375,26 +377,27 @@ class TLSArgs(Group):
     ("--no-npn",)
 
     def _check(self):
-        _pem_only('--cert-type', self.cert_type)
-        _pem_only('--key-type', self.key_type)
-        _pem_only('--proxy-cert-type', self.proxy_cert_type)
-        _pem_only('--proxy-key-type', self.proxy_key_type)
+        for side in ('', 'proxy_'):
+            for name in ('cert_type', 'key_type'):
+                _pem_only('--' + (side + name).replace('_', '-'), getattr(self, side + name))
         if self.tls_max is not None and self.tls_max not in TLS_MAX:
             raise ValueError('--tls-max: expected one of %s, got %r' % (', '.join(TLS_MAX), self.tls_max))
 
-    def tls_versions(self):
+    def tls_versions(self, side=''):
         """``(minimum, maximum)`` as ``ssl.TLSVersion`` (``None``: the default)."""
         floor = None
-        for flag, name in (
-            (self.tlsv1_3, 'TLSv1_3'),
-            (self.tlsv1_2, 'TLSv1_2'),
-            (self.tlsv1_1, 'TLSv1_1'),
-            (self.tlsv1_0 or self.tlsv1, 'TLSv1'),
+        for attribute, name in (
+            ('tlsv1_3', 'TLSv1_3'),
+            ('tlsv1_2', 'TLSv1_2'),
+            ('tlsv1_1', 'TLSv1_1'),
+            ('tlsv1_0', 'TLSv1'),
+            ('tlsv1', 'TLSv1'),
         ):
-            if flag:
+            if getattr(self, side + attribute, False):
                 floor = getattr(ssl.TLSVersion, name)
                 break
-        top = TLS_MAX.get(self.tls_max) if self.tls_max else None
+        highest = getattr(self, side + 'tls_max', None)
+        top = TLS_MAX.get(highest) if highest else None
         return floor, getattr(ssl.TLSVersion, top) if top else None
 
     def check_files(self):
@@ -419,15 +422,15 @@ class TLSArgs(Group):
         replaces (``-k``, ``--cacert``, ``--cert``, ``--ciphers``, ``--tlsv1.2``,
         ...) given beside it is a ``ValueError`` naming it: the command would
         otherwise ignore it."""
-        for context, flags, what in (
-            (ssl_context, ORIGIN_TLS_FLAGS, 'ssl_context'),
-            (proxy_ssl_context, PROXY_TLS_FLAGS, 'proxy_ssl_context'),
+        for context, side, what in (
+            (ssl_context, '', 'ssl_context'),
+            (proxy_ssl_context, 'proxy_', 'proxy_ssl_context'),
         ):
             if context is None:
                 continue
             if not isinstance(context, ssl.SSLContext):
                 raise TypeError('%s must be an ssl.SSLContext, not %s' % (what, type(context).__name__))
-            given = [flag for attr, flag in flags if getattr(self, attr, None)]
+            given = [_flag(side, flag) for name, flag in TLS_FLAGS if getattr(self, _attribute(side, name), None)]
             if given:
                 raise ValueError('%s replaces %s: give one or the other' % (what, ', '.join(given)))
         self.caller_ssl_context = ssl_context
@@ -436,44 +439,33 @@ class TLSArgs(Group):
     def proxy_tls(self):
         """:class:`ProxyTLS` for an https:// proxy; a file that cannot be used
         fails at the proxy's handshake, as the origin's do at its own."""
-        if self.caller_proxy_ssl_context is not None:
-            context = self.caller_proxy_ssl_context
-        else:
-            context = self._proxy_context()
+        context = self.context_for('proxy_', self.caller_proxy_ssl_context)
         from .connector import parse_pins
 
         pins = parse_pins(self.proxy_pinnedpubkey) if self.proxy_pinnedpubkey else None
         return ProxyTLS(context, pins)  # a pin file is read at the proxy's handshake
 
-    def _proxy_context(self):
+    def context_for(self, side, caller):
+        """The context for the origin (``side`` ``''``) or an https:// proxy
+        (``'proxy_'``): ``caller``'s as given, else one built from that side's
+        options. A file that cannot be used gives an :class:`UnusableContext`:
+        curl loads them during the handshake, so plain http never notices."""
+        if caller is not None:
+            return caller
+        option = {name: getattr(self, _attribute(side, name), None) for name, _ in TLS_FLAGS}
+        floor, top = self.tls_versions(side)
         try:
             return build_ssl_context(
-                self.proxy_insecure,
-                cacert=self.proxy_cacert,
-                capath=self.proxy_capath,
-                cert=self.proxy_cert,
-                key=self.proxy_key,
-                passphrase=self.proxy_pass,
-                min_version=ssl.TLSVersion.TLSv1 if self.proxy_tlsv1 else None,
-                ciphers=self.proxy_ciphers,
-                crlfile=self.proxy_crlfile,
+                option['insecure'],
+                cacert=option['cacert'],
+                capath=option['capath'],
+                cert=option['cert'],
+                key=option['key'],
+                passphrase=option['pass_'],
+                min_version=floor,
+                max_version=top,
+                ciphers=option['ciphers'],
+                crlfile=option['crlfile'],
             )
         except LocalError as exc:
             return UnusableContext(exc)
-
-    def ssl_context(self):
-        if self.caller_ssl_context is not None:
-            return self.caller_ssl_context
-        floor, top = self.tls_versions()
-        return build_ssl_context(
-            self.insecure,
-            cacert=self.cacert,
-            capath=self.capath,
-            cert=self.cert,
-            key=self.key,
-            passphrase=self.pass_,
-            min_version=floor,
-            max_version=top,
-            ciphers=self.ciphers,
-            crlfile=self.crlfile,
-        )
