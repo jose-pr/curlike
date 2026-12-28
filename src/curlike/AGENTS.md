@@ -351,7 +351,8 @@ syshttp's: its own API header documents them. curl's own variables
     stdout after the body, and a jar that cannot be written does not fail the
     transfer. `-b <file>` sends only the rows that apply to the URL — domain (the leading
     dot or the `TRUE` flag covers subdomains), path, `Secure` only over https,
-    not expired, `#HttpOnly_` rows included — so a jar with several hosts never
+    not expired, `#HttpOnly_` rows included (a row ends at a newline, and a `\r` cuts off the rest of its
+    line) — so a jar with several hosts never
     leaks one host's cookies to another. `-c` writes the origin's cookies with
     their expiry and `HttpOnly`, on top of what `-b` read. Over plain http (localhost and a loopback address
     apart) a response neither sets a `Secure` cookie nor replaces or deletes one, by any cookie of its name whose

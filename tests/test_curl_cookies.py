@@ -126,6 +126,31 @@ def test_a_cookie_through_a_prefix_gateway_belongs_to_the_target(tmp_path, monke
     assert rc == 0 and _rows(jar) == [("evil.test", "/", "FALSE", "p", "1")]
 
 
+def test_a_cr_ends_no_row_of_a_cookie_file_and_cuts_off_the_rest_of_its_line(tmp_path, monkeypatch, capsysbinary):
+    sent = []
+
+    class _Seen(_Planter):
+        def do_GET(self):
+            sent.append(self.headers.get("Cookie"))
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    row = b"127.0.0.1\tFALSE\t/\tFALSE\t0\t"
+    jar = tmp_path / "jar.txt"
+    # A lone CR before a second row, one inside a value, one before a row, and a CRLF end.
+    jar.write_bytes(row + b"a\t1\r" + row + b"b\t2\n" + row + b"c\t3\r4\n\r" + row + b"d\t5\n" + row + b"e\t6\r\n")
+    server = HTTPServer(("127.0.0.1", 0), _Seen)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = "http://127.0.0.1:%d/" % server.server_address[1]
+        rc, _ = _fallback(monkeypatch, capsysbinary, ["-s", "-b", str(jar), url])
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert rc == 0 and sorted(sent[0].split("; ")) == ["a=1", "c=3", "e=6"]
+
+
 def test_a_cookie_without_a_path_gets_the_request_directory(tmp_path, monkeypatch, capsysbinary):
     class _NoPath(_Planter):
         def do_GET(self):
