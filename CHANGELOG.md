@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   unprefixed `HTTP_PROXY` on Windows only, as anywhere else a CGI request's `Proxy` header
   sets it.
 
+### Changed
+
+- Needs a syshttp newer than 0.1.4: one with `cookies.cookie_may_be_set` and
+  `proxy_map(curl_variables=True)`.
+
 ## [0.1.0] - 2026-10-20
 
 ### Added
