@@ -50,7 +50,7 @@ class LimitedResponse(http.client.HTTPResponse):
             if consumed > MAX_HEADER_BYTES:
                 raise ResponseRefused(56, 'Too large response headers: %d > %d' % (consumed, MAX_HEADER_BYTES))
             if b'\0' in line:
-                raise ResponseRefused(8, 'Nul byte in header')
+                raise ResponseRefused(8, 'NUL byte in header')
             if line in (b'\r\n', b'\n', b''):
                 return lines
             if len(lines) >= MAX_HEADERS:

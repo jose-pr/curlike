@@ -182,7 +182,9 @@ syshttp's: its own API header documents them. curl's own variables
     a 206 answering `-C` must start at the offset (`Content-Range: bytes
     OFFSET-`) or it is exit 33; `--remove-on-error` removes the file a failed
     transfer opened for writing, one it overwrote included (curl refuses it
-    with `-C`: exit 2).
+    with `-C`: exit 2). `-C` with something to send -- `-d`, `-F`, `--json` or
+    `-T`, any offset but `0`, `-` included -- is exit 43 (`HTTP upload cannot be
+    resumed`), as in curl: nothing is sent, though `-T` connects first.
   - **Proxies**: `-x` takes `http://` and `socks4://` / `socks4a://` /
     `socks5://` / `socks5h://` (`socks://` is SOCKS4), as does
     `SYSHTTP_PROXY`; the `--socks*` flags name one too and override `-x`. A proxy
@@ -209,7 +211,8 @@ syshttp's: its own API header documents them. curl's own variables
     `/a/b/` (the query untouched), unless `--path-as-is`; a redirect's target
     too. `--proto` (`+name`, `-name`, `=name`, `all`) limits every request and
     hop, `--proto-redir` (default http, https, ftp, ftps) the redirects: a
-    disallowed one is exit 1. `--proto-default https` is the scheme of a URL
+    disallowed one is exit 1, a name curl does not know exit 2
+    (`curl: unrecognized protocol 'NAME'`). `--proto-default https` is the scheme of a URL
     that names none. `-b <file>` sends its cookies in curl's order (longest
     path, domain, name first; the later line first); `-j` leaves out its
     session cookies. `-i` / `-D` show a proxy's CONNECT reply before the

@@ -146,6 +146,10 @@ class DownloadArgs(Group):
                 "curl: try 'curl --help' or 'curl --manual' for more information",
             )
 
+    def resumes(self):
+        """Does ``-C`` ask for more than offset 0? curl cannot resume an upload or a body."""
+        return self.continue_at is not None and (self.continue_at == '-' or int(self.continue_at) != 0)
+
     def size_limit(self):
         return parse_size(self.max_filesize) if self.max_filesize else None
 

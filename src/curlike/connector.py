@@ -415,6 +415,7 @@ class Connector(object):
         self.ports = ports
         self.pins = pins
         self.http10 = http10
+        self.refusal = None  # a LocalError for what curl refuses once connected, before it sends
 
     @property
     def binds(self):
@@ -565,6 +566,8 @@ class Connector(object):
                 record = connector.transfer
                 if self.sock is None and self.auto_open:
                     self.connect()  # http.client connects inside the first send: connect first
+                if connector.refusal is not None:
+                    raise connector.refusal
                 if record is not None:
                     record.t_pretransfer = time.monotonic()
                     record.size_request += len(b"\r\n".join(self._buffer + [b"", b""]))

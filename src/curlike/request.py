@@ -1,13 +1,14 @@
 """Request options: the URL and its query, the method, and the headers --
 the ones options imply, then ``-H`` on top."""
 
+import argparse
 import ipaddress
 import re
 import urllib.parse
 from typing import List, Optional
 
 from ._duho import Meta, Arg
-from .args import Group, read_failure, read_source, url_encoded
+from .args import HELP_HINT, Group, read_failure, read_source, url_encoded
 from .errors import EXIT_PROTOCOL, EXIT_READ, EXIT_URL, EXIT_USAGE, EarlyExit, LocalError
 
 #: The curl release the command answers as (``%{curl_version}``, the User-Agent).
@@ -40,8 +41,6 @@ CURL_SCHEMES = frozenset(
         'rtsp',
         'scp',
         'sftp',
-        'smb',
-        'smbs',
         'smtp',
         'smtps',
         'telnet',
@@ -247,11 +246,27 @@ ALL_PROTOCOLS = frozenset(SCHEMES) | CURL_SCHEMES
 DEFAULT_REDIRECT_PROTOCOLS = frozenset(['http', 'https', 'ftp', 'ftps'])
 
 
-def parse_protocols(spec, flag, start):
+class _ProtocolList(argparse.Action):
+    """Store a --proto / --proto-redir list, refusing a name curl does not know
+    where it stands on the command line: curl names it unless a -s without -S
+    came before."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        for token in values.split(','):
+            name = token[1:] if token[:1] in ('+', '-', '=') else token
+            if token.strip() and name.strip().lower() not in ALL_PROTOCOLS | {'all'}:
+                quiet = getattr(namespace, 'silent', False) and not getattr(namespace, 'show_error', False)
+                named = '' if quiet else "unrecognized protocol '%s'\ncurl: " % name[:31]
+                message = '%soption %s: is badly used here\n%s' % (named, option_string, HELP_HINT)
+                raise EarlyExit(EXIT_USAGE, message)
+        setattr(namespace, self.dest, values)
+
+
+def parse_protocols(spec, start):
     """curl's protocol list (``--proto`` / ``--proto-redir``): comma-separated
     names, each ``+`` (add; the default), ``-`` (remove) or ``=`` (exactly
     these, from nothing), ``all`` for every protocol; ``start`` is the set
-    before the list. An unknown name is curl's parse-time 2."""
+    before the list."""
     allowed = set(start)
     for token in (spec or '').split(','):
         token = token.strip()
@@ -260,12 +275,6 @@ def parse_protocols(spec, flag, start):
         op, name = (token[0], token[1:]) if token[0] in '+-=' else ('+', token)
         name = name.strip().lower()
         names = set(ALL_PROTOCOLS) if name == 'all' else {name}
-        if name != 'all' and name not in ALL_PROTOCOLS:
-            raise EarlyExit(
-                EXIT_USAGE,
-                "option %s: is badly used here\n"
-                "curl: try 'curl --help' or 'curl --manual' for more information" % flag,
-            )
         if op == '=':
             allowed = set(names)
         elif op == '-':
@@ -407,11 +416,11 @@ class RequestArgs(Group):
     "Ask for a compressed response and decode it"
     ("--compressed",)
 
-    proto: Arg[Optional[str], Meta(metavar='PROTOCOLS')] = None
+    proto: Arg[Optional[str], Meta(action=_ProtocolList, metavar='PROTOCOLS')] = None
     "Allow only these protocols (+name, -name, =name, all; comma-separated)"
     ("--proto",)
 
-    proto_redir: Arg[Optional[str], Meta(metavar='PROTOCOLS')] = None
+    proto_redir: Arg[Optional[str], Meta(action=_ProtocolList, metavar='PROTOCOLS')] = None
     "Allow only these protocols on a redirect (default http,https,ftp,ftps)"
     ("--proto-redir",)
 
@@ -460,9 +469,9 @@ class RequestArgs(Group):
         """curl's exit 1 for a URL --proto (or, on a redirect, --proto-redir)
         does not allow."""
         scheme = url.split('://', 1)[0].lower()
-        allowed = parse_protocols(self.proto, '--proto', ALL_PROTOCOLS)
+        allowed = parse_protocols(self.proto, ALL_PROTOCOLS)
         if redirect:
-            allowed &= parse_protocols(self.proto_redir, '--proto-redir', DEFAULT_REDIRECT_PROTOCOLS)
+            allowed &= parse_protocols(self.proto_redir, DEFAULT_REDIRECT_PROTOCOLS)
         if scheme not in allowed:
             raise LocalError(
                 EXIT_PROTOCOL, 'Protocol "%s" is disabled%s' % (scheme, ' (in redirect)' if redirect else '')

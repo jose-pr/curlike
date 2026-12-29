@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `-L` percent-encodes a `Location`'s control characters and follows it, as curl 8.23 does; one
   in its host is exit 3.
 - `-w '%{redirect_url}'` leaves out the target's `user:password@`, as curl 8.23 does.
+- `-C` with `-d`, `-F`, `--json` or `-T` (any offset but 0, `-` included) is exit 43,
+  `HTTP upload cannot be resumed`, as curl 8.23; nothing is sent.
+- `smb://` and `smbs://` are exit 1 (`Protocol "smb" not supported`): curl 8.23 dropped SMB.
+- An unknown `--proto` / `--proto-redir` name is named (`curl: unrecognized protocol 'NAME'`),
+  and `--proto-redir` refuses it with no redirect too.
+- A NUL byte in a response header is reported as `NUL byte in header`.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.

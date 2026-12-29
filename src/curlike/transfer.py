@@ -27,6 +27,7 @@ from .delivery import (
     line_past_the_limit,
 )
 from .errors import (
+    EXIT_BAD_ARGUMENT,
     EXIT_CONNECT,
     EXIT_EMPTY_REPLY,
     EXIT_HTTP,
@@ -59,6 +60,9 @@ from .routing import plan as proxy_plan
 
 #: The shim's own version line (``-V``); real curl answers when it is present.
 SHIM_VERSION = 'curl 0.0.0-curlike-shim (python %d.%d, urllib) -- curlike fallback' % sys.version_info[:2]
+
+#: curl's line for -C with something to upload.
+RESUMED_UPLOAD = 'HTTP upload cannot be resumed'
 
 #: ``time.sleep`` between retries (a seam for tests).
 sleep = time.sleep
@@ -778,6 +782,12 @@ def run(args):
     body = args.build_body()
 
     transfer = Transfer(typed, typed or '', 'GET', None)
+    if args.resumes() and ((body is not None and not args.get) or args.form_parts):
+        # curl refuses this before it looks at the URL, and %{errormsg} holds libcurl's own text.
+        say(args, transfer, EXIT_BAD_ARGUMENT, RESUMED_UPLOAD)
+        transfer.errormsg = 'A libcurl function was given a bad argument'
+        args.report(tokens, transfer, EXIT_BAD_ARGUMENT)
+        return EXIT_BAD_ARGUMENT
     try:
         url = args.target_url()  # curl's 1 / 3 for a URL it cannot use, -w still written
         transfer = Transfer(typed, url, 'GET', None)
@@ -816,6 +826,8 @@ def run(args):
         if args.prepare_download(headers):
             return 0  # --skip-existing: the file is there
         args.connection = args.connector()  # --interface / --local-port / --pinnedpubkey
+        if upload is not None and args.resumes():
+            args.connection.refusal = LocalError(EXIT_BAD_ARGUMENT, RESUMED_UPLOAD)  # -T: once connected
         if data is not None and not isinstance(data, (bytes, bytearray)):
             headers.setdefault('Content-Length', str(len(data)))  # a file sent as it is read
         if args.limit_rate:

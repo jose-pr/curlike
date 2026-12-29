@@ -701,6 +701,13 @@ SINCE = {
     "-L, a space in Location's host": (8, 23, 0),
     "-w redirect_url, a Location with credentials": (8, 23, 0),
     "-w redirect_url, a control character in Location": (8, 23, 0),
+    "43: -C with -d": (8, 23, 0),
+    "43: -C - with -F": (8, 23, 0),
+    "43: -C with -T": (8, 23, 0),
+    "1: smb": (8, 23, 0),
+    "--proto a removed protocol": (8, 23, 0),
+    "--proto-redir unknown name": (8, 18, 0),
+    "8: NUL in a header": (8, 23, 0),
 }
 
 #: Scenarios a curl release answered wrongly and a later one fixed, as
@@ -1719,6 +1726,38 @@ SCENARIOS = [
         False,
         {},
     ),
+    (
+        "43: -C with -d",
+        lambda w: ["-C", "5", "-d", "x=1", "-w", "[%{exitcode} %{errormsg}]", w["echo"] + "/p"],
+        {},
+        False,
+        {},
+    ),
+    (
+        "43: -C - with -F",
+        lambda w: ["-C", "-", "-F", "x=1", "-w", "[%{exitcode} %{errormsg}]", w["echo"] + "/p"],
+        {},
+        False,
+        {},
+    ),
+    (
+        "43: -C with -T",
+        lambda w: [
+            "-C",
+            "5",
+            "-T",
+            _write(w, "resume-up", "0123456789"),
+            "-w",
+            "[%{exitcode} %{errormsg}]",
+            w["echo"] + "/p",
+        ],
+        {},
+        False,
+        {},
+    ),
+    ("1: smb", lambda w: ["smb://127.0.0.1/a"], {}, False, {}),
+    ("--proto a removed protocol", lambda w: ["--proto", "=smb", w["echo"] + "/p"], {}, False, {}),
+    ("--proto-redir unknown name", lambda w: ["--proto-redir", "bogus", w["echo"] + "/p"], {}, False, {}),
 ]
 
 
