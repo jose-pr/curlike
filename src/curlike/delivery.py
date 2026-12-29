@@ -19,11 +19,11 @@ class EncodingError(Exception):
 
 class _Layer(object):
     """One ``Content-Encoding`` undone: gzip (members may follow one another)
-    or deflate (zlib-wrapped or raw)."""
+    or deflate (zlib-wrapped or raw). Any other name is refused by the first
+    data that reaches it, so an empty body passes, as with curl."""
 
     def __init__(self, name):
-        if name not in ('gzip', 'x-gzip', 'deflate'):
-            raise EncodingError('Unrecognized content encoding type')
+        self.known = name in ('gzip', 'x-gzip', 'deflate')
         self.gzip = name != 'deflate'
         self.inflater = zlib.decompressobj(16 + zlib.MAX_WBITS) if self.gzip else None
         self.started = False
@@ -39,6 +39,8 @@ class _Layer(object):
         bytes: a layer never holds more output than one piece."""
         if not data:
             return
+        if not self.known:
+            raise EncodingError('Unrecognized content encoding type')
         try:
             if self.inflater is None:
                 self._deflate_start(data)
@@ -102,12 +104,17 @@ def encodings(header_items):
 
 class Decoder(object):
     """The ``Content-Encoding`` layers of a response, undone in turn (the
-    last applied first). An encoding it cannot undo, or more than
-    ``MAX_ENCODINGS`` of them, raises :class:`EncodingError` when built, as
-    curl fails with 61 at the headers."""
+    last applied first). More than ``MAX_ENCODINGS`` of them raises
+    :class:`EncodingError` when built, as curl fails with 61 at the headers;
+    one it cannot undo raises it when data reaches it."""
 
     def __init__(self, header_items):
-        self.layers = [_Layer(name) for name in reversed(encodings(header_items)) if name != 'identity']
+        self.layers = [_Layer(name) for name in reversed(encodings(header_items)) if name not in ('identity', 'none')]
+
+    @property
+    def understood(self):
+        """Can every layer be undone?"""
+        return all(layer.known for layer in self.layers)
 
     def feed(self, data):
         """``data`` decoded: a generator of pieces of at most ``PIECE``

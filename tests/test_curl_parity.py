@@ -580,6 +580,9 @@ def world(request, tmp_path_factory):
             ("cl_negative", _content_length_negative),
             ("cl_list", _content_length_list),
             ("nul_header", _nul_in_header),
+            ("enc_unknown", _says(b"HTTP/1.1 200 OK\r\nContent-Encoding: br2\r\nContent-Length: 3\r\n\r\nabc")),
+            ("enc_unknown_empty", _says(b"HTTP/1.1 200 OK\r\nContent-Encoding: br2\r\nContent-Length: 0\r\n\r\n")),
+            ("enc_none", _says(b"HTTP/1.1 200 OK\r\nContent-Encoding: none\r\nContent-Length: 3\r\n\r\nabc")),
             ("connect_blank", _says(b"\r\nHTTP/1.1 200 OK\r\n\r\n")),
             ("connect_garbage", _says(b"hello\r\n\r\n")),
             ("connect_101", _says(b"HTTP/1.1 101 S\r\nContent-Length: 0\r\n\r\n")),
@@ -1790,6 +1793,15 @@ SCENARIOS = [
         False,
         {},
     ),
+    ("--compressed -i, an unknown encoding", lambda w: ["--compressed", "-i", w["enc_unknown"] + "/"], {}, False, {}),
+    (
+        "--compressed -i, an unknown encoding, no body",
+        lambda w: ["--compressed", "-i", w["enc_unknown_empty"] + "/"],
+        {},
+        False,
+        {},
+    ),
+    ("--compressed -i, the encoding none", lambda w: ["--compressed", "-i", w["enc_none"] + "/"], {}, False, {}),
 ]
 
 

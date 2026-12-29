@@ -141,8 +141,10 @@ def test_the_decoder_takes_the_body_in_any_pieces(wrap):
 
 
 def test_the_decoder_refuses_what_it_cannot_undo():
+    unknown = Decoder([("Content-Encoding", "br")])
+    assert not list(unknown.feed(b""))  # an empty body passes
     with pytest.raises(EncodingError):
-        Decoder([("Content-Encoding", "br")])
+        list(unknown.feed(b"data"))
     assert b"".join(Decoder([("Content-Encoding", "identity")]).feed(b"as is")) == b"as is"
 
 

@@ -602,8 +602,9 @@ def exchange(args, opener, req, url, transfer, may_retry=False):
     if not args.head and args.too_big(header_items):
         resp.close()
         return fail(args, transfer, EXIT_FILESIZE, 'Maximum file size exceeded')
+    decoder = Decoder(header_items) if args.compressed and not args.head and refused is None else None
     why = args.retry_reason_for_status(status)
-    if may_retry and why and refused is None:
+    if may_retry and why and refused is None and not _undecodable(args, resp, status, decoder):
         after = retry_after(header_items)
         if args.retry_after_too_late(after):
             if not args.silent:
@@ -626,11 +627,6 @@ def exchange(args, opener, req, url, transfer, may_retry=False):
     if args.verbose and not args.silent:
         print('Response status: %s' % status, file=sys.stderr)
     args.save_cookie_jar()
-    try:
-        decoder = Decoder(header_items) if args.compressed and not args.head and refused is None else None
-    except EncodingError as exc:
-        resp.close()
-        return fail(args, transfer, EXIT_BAD_ENCODING, str(exc))
     header_bytes = format_response_headers(status, reason, header_items, getattr(raw_response(resp), 'version', 11))
     if refused is not None:
         header_bytes = header_bytes[:-2]  # the head never ended
@@ -685,9 +681,21 @@ def exchange(args, opener, req, url, transfer, may_retry=False):
         resp.close()
 
 
+def _undecodable(args, resp, status, decoder):
+    """Would writing this body fail for an encoding ``--compressed`` cannot undo?
+    curl then ends with that failure and does not retry the status."""
+    if decoder is None or decoder.understood or (args.fails_on(status) and not args.fail_with_body):
+        return False
+    try:
+        return bool(raw_response(resp).peek(1))
+    except (OSError, http.client.HTTPException):
+        return False
+
+
 def _flush(sink):
-    """What was delivered before a failure reaches its destination."""
-    if sink is not None:
+    """What was delivered before a failure reaches its destination; with nothing
+    delivered, curl makes no file."""
+    if sink is not None and sink.first is not None:
         try:
             sink.close()
         except WriteFailure:
@@ -715,8 +723,12 @@ def _deliver(args, resp, status, header_items, transfer, sink, decoder, may_retr
                 too_big = True
                 break
             if decoder:
-                for decoded in decoder.feed(piece):
-                    sink.body(decoded)
+                try:
+                    for decoded in decoder.feed(piece):
+                        sink.body(decoded)
+                except EncodingError:
+                    transfer.size_download -= len(piece)  # curl does not count what it could not decode
+                    raise
             else:
                 sink.body(piece)
         if reader.cut is None and not too_big and decoder:

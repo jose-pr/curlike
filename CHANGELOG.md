@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   stdin is held and sent again (curl exits 65, or on Windows uploads nothing).
 - `-L` with `-X` keeps a `-d` / `-F` body where `--post30x` says to, and a `-T` upload a
   303 drops is sent with no `Content-Length`.
+- `--compressed` with a content encoding it cannot undo shows the head (`-i`, `-D`) and is
+  exit 61 only once body data arrives; an empty body is exit 0, `-f` answers first, and
+  `--retry` does not repeat it. `none` is accepted, a body that cannot be decoded makes no
+  `-o` file and is not counted in `%{size_download}`.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.

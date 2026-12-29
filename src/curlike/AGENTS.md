@@ -300,7 +300,8 @@ syshttp's: its own API header documents them. curl's own variables
     `Transfer-Encoding` the `Content-Length` is not used: the body is chunks
     when `chunked` is among the codings, else everything until the close. The body is delivered as it
     arrives, not held: `-N` writes each piece at once, `--compressed`
-    decodes piece by piece (at most 5 content encodings, as in curl: exit 61
+    decodes piece by piece (an encoding it cannot undo is exit 61 at the first
+    body byte, the head already shown, and an empty body passes; at most 5 content encodings, as in curl: exit 61
     beyond, with `-i` / `-I` / `-D` showing the head up to the line that went past; each layer passes on pieces of at most 16 KiB, so a small nested
     gzip body cannot grow in memory), `-T FILE` is read as it is sent, and nothing
     process-wide (`http.client`'s limits, `socket.getaddrinfo`) is changed
