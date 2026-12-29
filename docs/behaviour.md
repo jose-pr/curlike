@@ -294,7 +294,7 @@ find duho when it is not installed.
     line) — so a jar with several hosts never
     leaks one host's cookies to another. A row covering the subdomains of a public suffix (`.co.uk`, a top
     level domain) is kept for that host alone. `-c` writes the origin's cookies with
-    their expiry and `HttpOnly`, on top of what `-b` read. A `Set-Cookie` with an
+    their expiry and `HttpOnly`, under curl's comment lines, on top of what `-b` read. A `Set-Cookie` with an
     empty value sets a cookie with an empty value, as in curl; `Max-Age=0` or a
     past `Expires` removes one. Over plain http (localhost and a loopback address
     apart) a response neither sets a `Secure` cookie nor replaces or deletes one, by any cookie of its name whose

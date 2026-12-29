@@ -253,7 +253,9 @@ def test_c_writes_httponly_and_expiry_on_top_of_b(origin, tmp_path, monkeypatch,
     rc, out = _fallback(monkeypatch, capsysbinary, ["-s", "-b", str(jar), "-c", str(jar), origin + "/setcookie"])
     assert rc == 0
     rows = {
-        r.split("\t")[5]: r.split("\t") for r in jar.read_text(encoding="utf-8").splitlines() if not r.startswith("# ")
+        r.split("\t")[5]: r.split("\t")
+        for r in jar.read_text(encoding="utf-8").splitlines()
+        if r and not r.startswith("# ")
     }
     assert rows["sid"][0] == "#HttpOnly_127.0.0.1" and int(rows["sid"][4]) > int(time.time()) + 3000
     assert rows["flash"][6] == "1", "the response's value replaces the jar's"
