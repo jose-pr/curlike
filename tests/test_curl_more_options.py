@@ -144,7 +144,7 @@ def test_etags(files, tmp_path, monkeypatch, capsysbinary):
 def test_existing_files(files, tmp_path, monkeypatch, capsysbinary):
     (tmp_path / "f.bin").write_bytes(b"old")
     rc, _ = _run(monkeypatch, capsysbinary, tmp_path, ["-sS", "--no-clobber", "-O", files + "/f.bin"])
-    assert rc == 0 and (tmp_path / "f.bin").read_bytes() == b"old" and (tmp_path / "f.bin.1").read_bytes() == BODY
+    assert rc == 0 and (tmp_path / "f.bin").read_bytes() == b"old" and (tmp_path / "f-1.bin").read_bytes() == BODY
     _Files.seen = []
     rc, _ = _run(monkeypatch, capsysbinary, tmp_path, ["-sS", "--skip-existing", "-O", files + "/f.bin"])
     assert rc == 0 and _Files.seen == [], "nothing is even requested"

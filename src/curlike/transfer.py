@@ -634,10 +634,11 @@ def exchange(args, opener, req, url, transfer, may_retry=False):
         header_bytes = header_bytes[:-2]  # the head never ended
     transfer.size_header = len(header_bytes) + sum(len(r) for r in args.connection.connect_replies)
     # curl shows each hop's head, the proxy's CONNECT reply before its own.
-    shown = [] if args.suppress_connect_headers else list(args.connection.connect_replies)
+    hidden = args.connect_replies_hidden()
+    shown = [] if hidden else list(args.connection.connect_replies)
     earlier = b''
     for replies, head in transfer.hop_heads:
-        earlier += (b'' if args.suppress_connect_headers else replies) + head
+        earlier += (b'' if hidden else replies) + head
     taken = sum(len(replies) for replies, _ in transfer.hop_heads)
     header_bytes = earlier + b''.join(shown)[taken:] + header_bytes
     try:

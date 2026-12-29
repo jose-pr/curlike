@@ -168,7 +168,8 @@ syshttp's: its own API header documents them. curl's own variables
     range is exit 33, a 416 means already complete); `-J` takes the
     `Content-Disposition` `filename=` (at a parameter's start) without its
     directories, as a Windows name curl would make it (`:<>"|?*` become `_`,
-    a device name like `CON` gets a `_` in front, and `NUL.txt` is written `NUL_txt`), and never overwrites (exit 23); `-O`
+    a device name like `CON` gets a `_` in front, and `NUL.txt` is written `NUL_txt`), and never overwrites (exit 23, or a numbered
+    name with `--no-clobber`); `-J` also turns on `--suppress-connect-headers`; `-O`
     names the file after the URL's last non-empty path segment as written
     (a backslash separates, `.` and `..` resolve, nothing is percent-decoded:
     `%2F` stays three characters), so it never leaves the current or
@@ -177,7 +178,7 @@ syshttp's: its own API header documents them. curl's own variables
     transfer performed", when it cannot be); `-R` sets the mtime from `Last-Modified`; `-z DATE|FILE` (`-z
     -DATE`: unmodified since) and `--etag-compare` make the request conditional,
     and an unmet condition or a 304 writes no file; `--no-clobber` writes
-    `name.1`..`name.100`; `--max-filesize` over the limit is exit 63 (by
+    `name-1.ext` (`name.1` with no extension) up to 9998, then exit 23; `--max-filesize` over the limit is exit 63 (by
     `Content-Length` before anything is written, else when the body passes it);
     a 206 answering `-C` must start at the offset (`Content-Range: bytes
     OFFSET-`) or it is exit 33; `--remove-on-error` removes the file a failed
@@ -216,7 +217,7 @@ syshttp's: its own API header documents them. curl's own variables
     that names none. `-b <file>` sends its cookies in curl's order (longest
     path, domain, name first; the later line first); `-j` leaves out its
     session cookies. `-i` / `-D` show a proxy's CONNECT reply before the
-    response, as curl does, unless `--suppress-connect-headers`.
+    response, as curl does, unless `--suppress-connect-headers` or `-J`.
   - **Shaping a connection**: `--interface` takes an IP address, a host
     (`host!NAME`) or an interface (`if!NAME`, or a bare name; by name only with
     netimps installed), `--local-port N[-M]` the first port of the range that

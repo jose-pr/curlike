@@ -25,14 +25,14 @@ from .errors import EXIT_READ, EXIT_USAGE, EXIT_WRITE, EarlyExit, LocalError
 
 EXIT_RANGE = 33
 EXIT_FILESIZE = 63
-#: ``--no-clobber`` tries ``name.1`` .. ``name.100``, as curl does.
-NO_CLOBBER_TRIES = 100
+#: The last number ``--no-clobber`` tries, as curl.
+NO_CLOBBER_TRIES = 9998
 
 _SIZE = re.compile(r'^\s*(\d+)\s*([kKmMgG]?)\s*$')
 _DISPOSITION_NAME = re.compile(r'''(?:^|;)\s*filename\s*=\s*("([^"]*)"|[^;\s]+)''', re.IGNORECASE)
 # A name that is a device by itself, and the stem that makes curl rewrite a name with an extension.
 _DEVICE = re.compile(r'^(CON|PRN|AUX|NUL|CLOCK\$|CONIN\$|CONOUT\$|(COM|LPT)[0-9\u00b9\u00b2\u00b3])$', re.IGNORECASE)
-_DEVICE_STEM = re.compile(r'^(CON|PRN|AUX|NUL|CLOCK\$|(COM|LPT)[1-9]) *\.', re.IGNORECASE)
+_DEVICE_STEM = re.compile(r'^(CON|PRN|AUX|NUL|CLOCK\$|(COM|LPT)[1-9\u00b9\u00b2\u00b3]) *\.', re.IGNORECASE)
 
 
 def parse_size(value):
@@ -72,6 +72,23 @@ def windows_name(name):
     if _DEVICE_STEM.match(trimmed):
         return trimmed.replace('.', '_', 1)
     return name
+
+
+def unclobbered(target):
+    """``target``, or else the first free numbered name beside it, as ``--no-clobber`` writes:
+    ``name-1.ext``, ``name.1`` where there is no extension; exit 23 when none is free."""
+    if not os.path.exists(target):
+        return target
+    base = max(target.rfind('/'), target.rfind('\\') if os.name == 'nt' else -1) + 1
+    dot = target.rfind('.')
+    stem, extension = (target[:dot], target[dot:]) if base < dot < len(target) - 1 else (target, '')
+    for n in range(1, NO_CLOBBER_TRIES + 1):
+        candidate = '%s-%d%s' % (stem, n, extension) if extension else '%s.%d' % (stem, n)
+        if not os.path.exists(candidate):
+            return candidate
+    raise LocalError(
+        EXIT_WRITE, 'Failure writing output to destination: %s and its %d numbered names exist' % (target, n)
+    )
 
 
 def disposition_name(header_items):
@@ -150,6 +167,10 @@ class DownloadArgs(Group):
         """Does ``-C`` ask for more than offset 0? curl cannot resume an upload or a body."""
         return self.continue_at is not None and (self.continue_at == '-' or int(self.continue_at) != 0)
 
+    def connect_replies_hidden(self):
+        """Do ``-i`` / ``-D`` leave out a proxy's CONNECT reply? ``-J`` turns that on too."""
+        return self.suppress_connect_headers or self.remote_header_name
+
     def size_limit(self):
         return parse_size(self.max_filesize) if self.max_filesize else None
 
@@ -163,17 +184,8 @@ class DownloadArgs(Group):
             if not self.silent:
                 print('Note: skips transfer, "%s" exists locally' % target, file=sys.stderr)
             return True
-        if target and self.no_clobber and os.path.exists(target):
-            for n in range(1, NO_CLOBBER_TRIES + 1):
-                candidate = '%s.%d' % (target, n)
-                if not os.path.exists(candidate):
-                    self.body_target = candidate
-                    break
-            else:
-                raise LocalError(
-                    EXIT_WRITE,
-                    'Failure writing output to destination: %s and %s.1-%d exist' % (target, target, NO_CLOBBER_TRIES),
-                )
+        if target and self.no_clobber:
+            self.body_target = unclobbered(target)
         if self.continue_at is not None:
             if self.continue_at == '-':
                 current = self.body_target
@@ -260,7 +272,9 @@ class DownloadArgs(Group):
             if name:
                 directory = os.path.dirname(self.body_target or '')
                 target = os.path.join(directory, name) if directory else name
-                if os.path.exists(target):
+                if self.no_clobber:
+                    target = unclobbered(target)
+                elif os.path.exists(target):
                     raise LocalError(
                         EXIT_WRITE, 'Failure writing output to destination: refusing to overwrite %s' % target
                     )

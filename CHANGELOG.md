@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - An unknown `--proto` / `--proto-redir` name is named (`curl: unrecognized protocol 'NAME'`),
   and `--proto-redir` refuses it with no redirect too.
 - A NUL byte in a response header is reported as `NUL byte in header`.
+- `--no-clobber` numbers before the extension (`name-1.ext`), up to 9998, as curl 8.23; `-J`
+  with it writes the numbered name instead of refusing to overwrite.
+- `-J` turns on `--suppress-connect-headers`.
+- On Windows a `COM¹` / `LPT²` name with an extension has its dot replaced too.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.
