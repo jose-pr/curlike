@@ -119,15 +119,18 @@ class CookieArgs(Group):
     def learn_cookies(self, url, header_items):
         """The ``Set-Cookie`` headers of the response to ``url`` (as the
         caller named it), into the engine: a cookie replaces one of the same
-        domain, path and name, and one the server expires is dropped. Plain
+        domain, path and name, and one the server expires (``Max-Age`` or
+        ``Expires``; an empty value is a value, as in curl) is dropped. Plain
         http (loopback apart) neither sets, replaces nor deletes a Secure one."""
         if not self.cookie_engine():
             return
         rows = self._rows()
         values = [v for k, v in header_items if k.lower() == 'set-cookie']
         parts = urllib.parse.urlsplit(url)
-        for cookie, gone in set_cookie_specs(values, parts.hostname or '', request_path=parts.path or '/'):
+        for cookie, _ in set_cookie_specs(values, parts.hostname or '', request_path=parts.path or '/'):
             now = time.time()
+            # syshttp's own flag counts an empty value as a deletion.
+            gone = cookie.expires is not None and cookie.expires <= now
             stored = (row for row in rows.values() if not row.expires or row.expires > now)
             if not cookie_may_be_set(cookie, url, stored, curl_paths=True):
                 continue

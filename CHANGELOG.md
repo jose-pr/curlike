@@ -46,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A malformed proxy setting that curl would not read is ignored, not exit 5: another scheme's
   `*_PROXY`, `ALL_PROXY` beside the scheme's own, any of them under `-x`, and `-x` or a variable
   for a host `--noproxy` / `NO_PROXY` keeps direct.
+- A `Set-Cookie` with an empty value is kept, sent and written as `-c` rows, as curl does,
+  instead of deleting the cookie.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.
