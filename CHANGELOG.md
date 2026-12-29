@@ -49,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A `Set-Cookie` with an empty value is kept, sent and written as `-c` rows, as curl does,
   instead of deleting the cookie.
 - A `-c` jar starts with curl's comment lines.
+- A response with a `Transfer-Encoding` other than `chunked` / `identity` is exit 61
+  (`Unsolicited Transfer-Encoding (gzip) found`), as curl's, instead of its body being
+  written still encoded.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.

@@ -19,12 +19,11 @@ from .body import FORM_CONTENT_TYPE
 from .download import EXIT_FILESIZE
 from .connection import MAX_RETRY_SLEEP
 from .delivery import (
-    TOO_MANY_ENCODINGS,
     BodyReader,
     Decoder,
     EncodingError,
     TooSlow,
-    line_past_the_limit,
+    refused_line,
 )
 from .errors import (
     EXIT_BAD_ARGUMENT,
@@ -521,6 +520,12 @@ class TooManyRedirects(Exception):
         self.status = status
 
 
+def _refused_line(args, status, header_items):
+    """:func:`delivery.refused_line` for this response."""
+    bodyless = args.head or status in (204, 304) or status < 200
+    return refused_line(header_items, args.compressed, bodyless)
+
+
 def follow(args, opener, req, transfer):
     """``(response, status)`` of the last hop: ``req`` sent, and under ``-L``
     each redirect it meets sent in turn (curl's rules, :mod:`redirects`).
@@ -541,9 +546,9 @@ def follow(args, opener, req, transfer):
             transfer.responded(getattr(exc, 'fp', None))
         previous = transfer.sent[-1][0] if transfer.sent else transfer.target
         items = list(resp.headers.items()) if resp.headers else []
-        refused = line_past_the_limit(items) if args.compressed else None
-        args.learn_cookies(caller_url(previous, transfer.plan), items[:refused])
-        if refused is not None:
+        refused = _refused_line(args, status, items)
+        args.learn_cookies(caller_url(previous, transfer.plan), items[: refused[0]] if refused else items)
+        if refused:
             return resp, status  # curl gives up in this head: no redirect is followed
         location = resp.headers.get('Location') if resp.headers else None
         if following is None or status not in REDIRECT_CODES or not location:
@@ -597,9 +602,10 @@ def exchange(args, opener, req, url, transfer, may_retry=False):
     if _header_defect(resp):
         resp.close()
         return fail(args, transfer, EXIT_WEIRD_REPLY, 'Header without colon')
-    # --compressed and one encoding too many: curl has shown the head up to that line.
-    refused = line_past_the_limit(header_items) if args.compressed else None
-    header_items = header_items[:refused]
+    # A head curl gives up in: it has shown the lines up to that one.
+    refused = _refused_line(args, status, header_items)
+    if refused:
+        header_items = header_items[: refused[0]]
     transfer.status, transfer.header_items = status, header_items
     if not args.head and args.too_big(header_items):
         resp.close()
@@ -653,7 +659,7 @@ def exchange(args, opener, req, url, transfer, may_retry=False):
             if args.include or args.head:  # else no body came, so curl makes no file
                 sink = args.body_sink(header_bytes)
                 sink.start()
-            raise EncodingError(TOO_MANY_ENCODINGS)
+            raise EncodingError(refused[1])
         if outcome == 'skip':
             # A 304, an unmet -z, a finished resume: no body, no file.
             return 0

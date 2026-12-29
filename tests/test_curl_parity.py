@@ -580,6 +580,7 @@ def world(request, tmp_path_factory):
             ("cl_negative", _content_length_negative),
             ("cl_list", _content_length_list),
             ("nul_header", _nul_in_header),
+            ("te_unasked", _says(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\nX: 1\r\n\r\nabc")),
             ("enc_unknown", _says(b"HTTP/1.1 200 OK\r\nContent-Encoding: br2\r\nContent-Length: 3\r\n\r\nabc")),
             ("enc_unknown_empty", _says(b"HTTP/1.1 200 OK\r\nContent-Encoding: br2\r\nContent-Length: 0\r\n\r\n")),
             ("enc_none", _says(b"HTTP/1.1 200 OK\r\nContent-Encoding: none\r\nContent-Length: 3\r\n\r\nabc")),
@@ -1821,6 +1822,14 @@ SCENARIOS = [
     ("-X POST with no body", lambda w: ["-X", "POST", w["echo"] + "/x"], {}, False, {}),
     ("-X PUT with no body", lambda w: ["-X", "PUT", w["echo"] + "/x"], {}, False, {}),
     ("-X POST with empty data", lambda w: ["-X", "POST", "-d", "", w["echo"] + "/x"], {}, False, {}),
+    (
+        "-i, an unasked Transfer-Encoding",
+        lambda w: ["-i", "-w", "[%{size_header}]", w["te_unasked"] + "/"],
+        {},
+        False,
+        {},
+    ),
+    ("-I, an unasked Transfer-Encoding", lambda w: ["-I", w["te_unasked"] + "/"], {}, False, {}),
 ]
 
 

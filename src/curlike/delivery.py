@@ -90,6 +90,36 @@ def line_past_the_limit(header_items):
     return None
 
 
+def _transfer_refusal(value):
+    """curl's words for a ``Transfer-Encoding`` line naming a coding nobody
+    asked for, or ``None``: ``chunked`` passes, ``identity`` until it."""
+    chunked = False
+    for token in value.replace('\r', '').replace('\n', '').split(','):
+        name = token.strip(' \t')
+        if not name:
+            continue
+        if name.lower() == 'chunked':
+            chunked = True
+        elif chunked:
+            return 'A Transfer-Encoding (%s) was listed after chunked' % name
+        elif name.lower() != 'identity':
+            return 'Unsolicited Transfer-Encoding (%s) found' % name
+    return None
+
+
+def refused_line(header_items, compressed, bodyless):
+    """``(index, message)`` of the header line curl gives up at with exit 61,
+    or ``None``: an unasked-for ``Transfer-Encoding`` on a response with a
+    body, or under ``--compressed`` one content encoding too many."""
+    limit = line_past_the_limit(header_items) if compressed else None
+    for index, (name, value) in enumerate(header_items[:limit]):
+        if name.lower() == 'transfer-encoding' and not bodyless:
+            message = _transfer_refusal(value)
+            if message:
+                return index, message
+    return None if limit is None else (limit, TOO_MANY_ENCODINGS)
+
+
 def encodings(header_items):
     """The ``Content-Encoding`` names of a response, lower-cased, in the order
     applied. More than ``MAX_ENCODINGS`` is :class:`EncodingError`."""

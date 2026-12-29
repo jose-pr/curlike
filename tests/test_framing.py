@@ -77,3 +77,52 @@ def test_many_trailers_within_the_limits_are_read(monkeypatch, capsysbinary):
     reply = HEAD + b"Transfer-Encoding: chunked\r\n\r\n" + CHUNKS + b"X: 1\r\n" * 500 + b"\r\n"
     rc, out = _get(monkeypatch, capsysbinary, reply)
     assert (rc, out.out) == (0, b"ab")
+
+
+@pytest.mark.parametrize(
+    "line, message",
+    [
+        (b"Transfer-Encoding: gzip", b"Unsolicited Transfer-Encoding (gzip) found"),
+        (b"Transfer-Encoding:   GZip  ", b"Unsolicited Transfer-Encoding (GZip) found"),
+        (b"Transfer-Encoding: gzip, chunked", b"Unsolicited Transfer-Encoding (gzip) found"),
+        (b"Transfer-Encoding: chunked;q=1", b"Unsolicited Transfer-Encoding (chunked;q=1) found"),
+        (b"Transfer-Encoding:\r\n deflate", b"Unsolicited Transfer-Encoding (deflate) found"),
+        (b"Transfer-Encoding: chunked, gzip", b"A Transfer-Encoding (gzip) was listed after chunked"),
+        (b"Transfer-Encoding: chunked, identity", b"A Transfer-Encoding (identity) was listed after chunked"),
+    ],
+    ids=["gzip", "case", "before-chunked", "parameter", "folded", "after-chunked", "identity-after-chunked"],
+)
+def test_an_unasked_transfer_encoding_is_61_at_its_line(monkeypatch, capsysbinary, line, message):
+    reply = HEAD + b"X-A: 1\r\n" + line + b"\r\nX-B: 2\r\n\r\nabc"
+    rc, out = _get(monkeypatch, capsysbinary, reply, ["-i", "-w", "[%{http_code} %{size_header}]"])
+    shown = HEAD + b"X-A: 1\r\n"
+    assert rc == 61 and message in out.err, out.err
+    assert out.out == shown + b"[200 %d]" % len(shown)
+
+
+@pytest.mark.parametrize("status", [b"204 N", b"304 N"])
+def test_a_response_without_a_body_names_any_transfer_encoding(monkeypatch, capsysbinary, status):
+    reply = b"HTTP/1.1 " + status + b"\r\nTransfer-Encoding: gzip\r\n\r\n"
+    rc, out = _get(monkeypatch, capsysbinary, reply)
+    assert (rc, out.out) == (0, b"")
+
+
+def test_a_head_request_takes_any_transfer_encoding(monkeypatch, capsysbinary):
+    rc, out = _get(monkeypatch, capsysbinary, HEAD + b"Transfer-Encoding: gzip\r\n\r\n", ["-I"])
+    assert rc == 0 and b"Transfer-Encoding: gzip" in out.out
+
+
+@pytest.mark.parametrize("extra", [["-f"], ["-L"], ["--retry", "1"]], ids=" ".join)
+def test_no_failure_status_redirect_or_retry_comes_before_it(monkeypatch, capsysbinary, extra):
+    status = {"-f": b"404 N", "-L": b"302 F", "--retry": b"503 N"}[extra[0]]
+    reply = b"HTTP/1.1 " + status + b"\r\nLocation: /b\r\nTransfer-Encoding: gzip\r\n\r\nabc"
+    rc, out = _get(monkeypatch, capsysbinary, reply, extra + ["-m", "10"])
+    assert (rc, out.out) == (61, b""), out.err
+
+
+def test_it_makes_no_file_and_keeps_the_cookies_before_it(monkeypatch, capsysbinary, tmp_path):
+    reply = HEAD + b"Set-Cookie: a=1\r\nTransfer-Encoding: gzip\r\nSet-Cookie: b=2\r\n\r\nabc"
+    body, jar = tmp_path / "body", tmp_path / "jar"
+    rc, _ = _get(monkeypatch, capsysbinary, reply, ["-o", str(body), "-c", str(jar)])
+    text = jar.read_bytes()
+    assert rc == 61 and not body.exists() and b"\ta\t1\n" in text and b"\tb\t2" not in text

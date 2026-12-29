@@ -222,7 +222,10 @@ find duho when it is not installed.
     negative) or a NUL in a header exit 8.
     A chunked body's trailers count toward the first two limits. Under any
     `Transfer-Encoding` the `Content-Length` is not used: the body is chunks
-    when `chunked` is among the codings, else everything until the close. The body is delivered as it
+    when `chunked` is among the codings, else everything until the close. A coding
+    other than `chunked` and `identity` was never asked for and is exit 61, as is
+    anything listed after `chunked` on one line (`-i` / `-D` show the head up to
+    that line; a `HEAD`, 204 or 304 response has no body and passes). The body is delivered as it
     arrives, not held: `-N` writes each piece at once, `--compressed`
     decodes piece by piece (an encoding it cannot undo is exit 61 at the first
     body byte, the head already shown, and an empty body passes; at most 5 content encodings, as in curl: exit 61
