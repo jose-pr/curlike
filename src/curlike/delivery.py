@@ -166,9 +166,10 @@ class Decoder(object):
 class BodyReader(object):
     """The body of ``response`` in pieces: iterate it, then ``cut`` is
     ``None`` or the exception that ended it early -- an ``IncompleteRead``
-    for a body shorter than its Content-Length or a broken chunked encoding,
-    else the socket's error or :class:`TooSlow`. ``pace`` is called with each
-    piece's size; ``settle`` before each read."""
+    for a body shorter than its Content-Length or chunks cut short, a
+    ``ResponseRefused`` for malformed ones, else the socket's error or
+    :class:`TooSlow`. ``pace`` is called with each piece's size; ``settle``
+    before each read."""
 
     def __init__(self, response, pace=None, ignore_length=False, settle=None):
         self.raw = response.fp if isinstance(response, urllib.error.HTTPError) else response

@@ -445,23 +445,6 @@ def reply_error(args, exc, transfer, may_retry):
     return fail(args, transfer, code, message)
 
 
-def _bad_chunk(exc):
-    """The first character that is not a hex digit of a malformed chunk size
-    in the ``IncompleteRead`` of a chunked body (curl's 56), or ``None`` when
-    the connection merely closed early (18): http.client reports both from a
-    ``ValueError`` parsing the size line, an empty line being the closed
-    connection."""
-    seen = exc
-    while seen is not None:
-        if isinstance(seen, ValueError):
-            line = re.search(r"b'(.*)'$", str(seen))
-            if line is None or not line.group(1):
-                return None
-            return next((c for c in line.group(1) if c not in '0123456789abcdefABCDEF'), None)
-        seen = seen.__cause__ or seen.__context__
-    return None
-
-
 def raw_response(response):
     """The ``HTTPResponse`` behind ``response`` (an ``HTTPError`` wraps it)."""
     return response.fp if isinstance(response, urllib.error.HTTPError) else response
@@ -489,15 +472,12 @@ def body_failure(args, exc, transfer, chunked):
     """``(exit code, message)`` for a body cut short by ``exc``."""
     if isinstance(exc, TooSlow):
         return EXIT_TIMEOUT, str(exc)
-    if isinstance(exc, ResponseRefused):  # a chunked body's trailers past curl's limits
+    if isinstance(exc, ResponseRefused):  # a malformed chunk size, trailers past curl's limits
         return exc.code, exc.text
     low = args.low_speed()
     if low and isinstance(exc, (socket.timeout, TimeoutError)):
         return EXIT_TIMEOUT, 'Operation too slow. Less than %d bytes/sec transferred the last %d seconds' % low
     if isinstance(exc, http.client.IncompleteRead):
-        bad = _bad_chunk(exc) if chunked else None
-        if bad is not None:
-            return EXIT_RECV, 'chunk hex-length char not a hex digit: 0x%x' % ord(bad)
         if chunked:
             return EXIT_PARTIAL, 'transfer closed with outstanding read data remaining'
         return EXIT_PARTIAL, 'end of response with %d bytes missing' % (exc.expected or 0)

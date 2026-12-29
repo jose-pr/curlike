@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   its `Content-Length` unused, and `identity, chunked` is read as chunks, as curl 8.23.
 - Chunked trailers count toward the 300 KB and 5000-header limits (exit 56 / 100), and more
   than 100 of them are no longer refused.
+- A chunk's size is the hex digits its line starts with, as curl reads it: `+5`, `-5`, `0x5` and
+  a leading space are no longer taken, `5zz` is 5, and more than 16 digits or a size past 63 bits
+  is exit 56. A malformed size is exit 56 on Python 3.14.11 and later too, where it was exit 18.
 - A `-b` file's row covering the subdomains of a public suffix (`.co.uk`) is sent to that host
   alone and written back so, as curl 8.23.
 - `-L` sends a `-T` upload again after a 301 or 302, as curl does, not an empty one; piped

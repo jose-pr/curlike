@@ -59,6 +59,39 @@ def test_chunked_among_the_codings_is_read_as_chunks(monkeypatch, capsysbinary, 
     assert (rc, out.out) == (0, b"ab")
 
 
+@pytest.mark.parametrize("size", [b"2", b"02", b"2 ", b"2zz", b"2_0", b"2;a=b", b"0000000000000002"])
+def test_a_chunk_size_is_the_hex_digits_its_line_starts_with(monkeypatch, capsysbinary, size):
+    reply = HEAD + b"Transfer-Encoding: chunked\r\n\r\n" + size + b"\r\nab\r\n0\r\n\r\n"
+    rc, out = _get(monkeypatch, capsysbinary, reply)
+    assert (rc, out.out, out.err) == (0, b"ab", b"")
+
+
+@pytest.mark.parametrize(
+    "size,message",
+    [
+        (b"zz", "chunk hex-length char not a hex digit: 0x7a"),
+        (b" 2", "chunk hex-length char not a hex digit: 0x20"),
+        (b"+2", "chunk hex-length char not a hex digit: 0x2b"),
+        (b"-2", "chunk hex-length char not a hex digit: 0x2d"),
+        (b"", "chunk hex-length char not a hex digit: 0xd"),
+        (b";a=b", "chunk hex-length char not a hex digit: 0x3b"),
+        (b"00000000000000002", "chunk hex-length longer than 16"),
+        (b"ffffffffffffffff", "invalid chunk size: 'ffffffffffffffff'"),
+    ],
+)
+def test_a_malformed_chunk_size_is_56(monkeypatch, capsysbinary, size, message):
+    reply = HEAD + b"Transfer-Encoding: chunked\r\n\r\n1\r\na\r\n" + size + b"\r\nab\r\n0\r\n\r\n"
+    rc, out = _get(monkeypatch, capsysbinary, reply)
+    assert (rc, out.out) == (56, b"a")
+    assert out.err.decode().strip() == "curl: (56) " + message
+
+
+@pytest.mark.parametrize("cut", [b"", b"2", b"0", b"2\r\n", b"2\r\na"])
+def test_a_close_within_the_chunks_is_18(monkeypatch, capsysbinary, cut):
+    rc, out = _get(monkeypatch, capsysbinary, HEAD + b"Transfer-Encoding: chunked\r\n\r\n" + cut)
+    assert (rc, out.err.split(b" ")[1]) == (18, b"(18)")
+
+
 @pytest.mark.parametrize(
     "trailers,code,message",
     [

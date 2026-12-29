@@ -11,8 +11,13 @@ import re
 MAX_HEADER_LINE = 100 * 1024
 MAX_HEADER_BYTES = 300 * 1024
 MAX_HEADERS = 5000
-#: A chunked body's trailer line, http.client's own bound.
+#: A chunked body's size or trailer line, http.client's own bound.
 MAX_TRAILER_LINE = 65536
+#: The digits a chunk size may have, and the largest one, as curl.
+MAX_CHUNK_DIGITS = 16
+MAX_CHUNK_SIZE = 2**63 - 1
+
+_HEX_DIGITS = re.compile(rb'[0-9a-fA-F]*')
 
 
 class ResponseRefused(http.client.HTTPException):
@@ -60,6 +65,25 @@ class LimitedResponse(http.client.HTTPResponse):
             if len(lines) >= MAX_HEADERS:
                 raise ResponseRefused(100, 'Too many response headers, %d is max' % MAX_HEADERS)
             lines.append(line)
+
+    def _read_next_chunk_size(self):
+        """The hex digits a chunk's size line starts with, the rest of it ignored, as
+        curl. A ``ValueError`` (the connection closed first) is the caller's
+        ``IncompleteRead``."""
+        line = self.fp.readline(MAX_TRAILER_LINE + 1)
+        if len(line) > MAX_TRAILER_LINE:
+            raise http.client.LineTooLong('chunk size')
+        digits = _HEX_DIGITS.match(line).group().decode('ascii')
+        if line and not digits:
+            raise ResponseRefused(56, 'chunk hex-length char not a hex digit: 0x%x' % line[0])
+        if len(digits) > MAX_CHUNK_DIGITS:
+            raise ResponseRefused(56, 'chunk hex-length longer than %d' % MAX_CHUNK_DIGITS)
+        if not line.endswith(b'\n'):
+            raise ValueError('the connection closed in a chunk size')
+        size = int(digits, 16)
+        if size > MAX_CHUNK_SIZE:
+            raise ResponseRefused(56, "invalid chunk size: '%s'" % digits)
+        return size
 
     def _read_and_discard_trailer(self):
         """A chunked body's trailers, counted with the head against its limits, as curl."""
