@@ -170,7 +170,7 @@ def test_curl_c_writes_the_origin_cookies_under_a_prefix_gateway(origin, gateway
     jar = tmp_path / "jar.txt"
     rc, out = _fallback(monkeypatch, capsysbinary, ["-s", "-c", str(jar), origin + "/x"])
     assert rc == 0 and out.out == b"gateway"
-    rows = [l.split("\t") for l in jar.read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
+    rows = [l.split("\t") for l in jar.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
     assert rows == [[ORIGIN_HOST, "FALSE", "/", "FALSE", "0", "sid", "abc"]]
     # -b sends them back, to the gateway, for the origin.
     rc, out = _fallback(monkeypatch, capsysbinary, ["-s", "-b", str(jar), origin + "/y"])
