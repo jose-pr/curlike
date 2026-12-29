@@ -60,7 +60,7 @@ def test_the_default_request_is_curls(raw, monkeypatch, capsysbinary):
     rc, _ = _fallback(monkeypatch, capsysbinary, ["-s", server.url + "/x"])
     lines = server.lines()
     assert rc == 0 and lines[0] == b"GET /x HTTP/1.1"
-    assert b"Accept: */*" in lines and b"User-Agent: curl/8.22.0" in lines
+    assert b"Accept: */*" in lines and b"User-Agent: curl/8.23.0" in lines
     assert not [line for line in lines if line.lower().startswith(b"accept-encoding")]
     assert b"Connection: close" in lines
 

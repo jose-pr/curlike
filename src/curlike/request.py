@@ -12,7 +12,7 @@ from .args import HELP_HINT, Group, read_failure, read_source, url_encoded
 from .errors import EXIT_PROTOCOL, EXIT_READ, EXIT_URL, EXIT_USAGE, EarlyExit, LocalError
 
 #: The curl release the command answers as (``%{curl_version}``, the User-Agent).
-CURL_VERSION = (8, 22, 0)
+CURL_VERSION = (8, 23, 0)
 USER_AGENT = "curl/%d.%d.%d" % CURL_VERSION
 
 #: The schemes the fallback speaks.

@@ -339,7 +339,7 @@ syshttp's: its own API header documents them. curl's own variables
     `application/octet-stream`; `-T FILE` sends no `Content-Type` and adds the
     file name only to a URL with no query; `--data-binary` keeps bytes as they are; a body
     without a `Content-Type` gets `application/x-www-form-urlencoded`.
-  - **Request headers**: a request carries `Host`, `User-Agent: curl/8.22.0`
+  - **Request headers**: a request carries `Host`, `User-Agent: curl/8.23.0`
     (`-A` replaces it) and `Accept: */*`, and `Connection: close` — the one
     difference from curl, which keeps the connection: a transfer is one request
     on one connection here. `-H 'Name: v'` sets a header (replacing only a
@@ -390,7 +390,7 @@ syshttp's: its own API header documents them. curl's own variables
   hit one, call real `curl`.
 - **Revocation**: curlike checks no certificate revocation (as an OpenSSL
   curl) unless `--crlfile`.
-- **One curl** — curlike answers as curl 8.22, the latest stable release it
+- **One curl** — curlike answers as curl 8.23, the latest stable release it
   was measured against, and follows new releases; it does not imitate older
   ones, whose exit codes, messages and `-w` variables differ in places.
 - TLS is the **system's** — `syshttp.tls` (sslcontext's system
