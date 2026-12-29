@@ -20,7 +20,7 @@ import urllib.request
 
 from .errors import EXIT_USAGE, EarlyExit, LocalError
 from .request import HeaderValues
-from .response import LimitedResponse
+from .response import ConnectReply, LimitedResponse, ResponseRefused
 
 EXIT_INTERFACE = 45
 EXIT_PINNED = 90
@@ -595,8 +595,13 @@ class Connector(object):
                     if authorization:
                         lines.append('Proxy-Authorization: %s' % authorization)
                     self.send(('\r\n'.join(lines) + '\r\n\r\n').encode('latin-1'))
-                    response = self.response_class(self.sock, method='CONNECT')
-                    response.begin()
+                    response = ConnectReply(self.sock, method='CONNECT')
+                    try:
+                        response.begin()
+                    except ResponseRefused:
+                        if connector.transfer is not None and response.connect_code < 200:
+                            connector.transfer.connect_status = response.connect_code  # -w: 101, or 000
+                        raise
                     connector.connect_replies.append(_reply_head(response))
                     if connector.transfer is not None:
                         connector.transfer.connect_status = response.status

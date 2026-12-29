@@ -187,7 +187,8 @@ find duho when it is not installed.
     client certificate and 77 a CA bundle/path that cannot be loaded (at the
     handshake, so an `http://` transfer never fails on them), 59 an unusable
     `--ciphers` list. A proxy refusing the https CONNECT is 7 (22 under `-f`),
-    dropping it 56. The reply: 52
+    dropping it 56; one whose reply does not start with an HTTP/1.0 or 1.1
+    status line, or is a 1xx announcing a body, 8. The reply: 52
     nothing came back, 1 not HTTP at all, 56 the connection reset, 18 a body
     shorter than its `Content-Length` or chunks cut short (what arrived is
     written first), 56 a malformed chunk; 23 when `-o`/`-D`/`-O` cannot be

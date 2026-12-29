@@ -5,6 +5,7 @@ no process-wide setting changed to get them."""
 
 import email.parser
 import http.client
+import re
 
 #: curl's limits: one header line, the whole block, and the number of headers.
 MAX_HEADER_LINE = 100 * 1024
@@ -92,3 +93,39 @@ class LimitedResponse(http.client.HTTPResponse):
             self.length = 0
         if not self.will_close and not self.chunked and self.length is None:
             self.will_close = True
+
+
+#: The only status lines curl takes from a proxy it asks to CONNECT.
+_CONNECT_STATUS = re.compile(rb'HTTP/1\.[01] (\d{3})(?!\d)')
+
+
+class ConnectReply(LimitedResponse):
+    """A proxy's answer to CONNECT, refused (8) where curl refuses it: a first
+    line that is no HTTP/1.x status, a 1xx that announces a body."""
+
+    #: The status of the line read last, 0 before one is.
+    connect_code = 0
+
+    def _read_status(self):
+        line = self.fp.readline(MAX_HEADER_LINE + 1)
+        if len(line) > MAX_HEADER_LINE:
+            raise http.client.LineTooLong('status line')
+        if not line.endswith(b'\n'):  # the proxy went away before a whole line
+            raise http.client.RemoteDisconnected('Remote end closed connection without response')
+        if line in (b'\r\n', b'\n'):
+            raise ResponseRefused(8, 'Weird server reply')
+        match = _CONNECT_STATUS.match(line)
+        if not match:
+            raise ResponseRefused(8, 'Invalid response header')
+        self.connect_code = int(match.group(1))
+        reason = line[match.end() :].decode('iso-8859-1').strip()
+        return line[:8].decode('ascii'), self.connect_code, reason
+
+    def _read_headers(self, consumed):
+        lines = LimitedResponse._read_headers(self, consumed)
+        if self.connect_code < 200:
+            for line in lines:
+                for name in ('Content-Length:', 'Transfer-Encoding:'):
+                    if line.lower().startswith(name.lower().encode('ascii')):
+                        raise ResponseRefused(8, 'Invalid %s in %03d response' % (name, self.connect_code))
+        return lines

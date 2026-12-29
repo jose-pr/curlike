@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   with it writes the numbered name instead of refusing to overwrite.
 - `-J` turns on `--suppress-connect-headers`.
 - On Windows a `COM¹` / `LPT²` name with an extension has its dot replaced too.
+- A proxy's CONNECT reply that does not start with an HTTP/1.0 or 1.1 status line is exit 8,
+  as is a 1xx reply with `Content-Length` or `Transfer-Encoding`, as curl 8.23.
+- A `--proxy-header` with no name is not sent.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.

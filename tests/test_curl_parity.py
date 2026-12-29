@@ -300,6 +300,11 @@ def _nul_in_header(conn, head):
     conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nX-A: a\x00b\r\n\r\nok")
 
 
+def _says(data):
+    """A server that answers whatever it is asked with ``data``."""
+    return lambda conn, head: conn.sendall(data)
+
+
 def _big_body(conn, head):
     _respond(conn, "200 OK", b"x" * 100)
 
@@ -575,6 +580,9 @@ def world(request, tmp_path_factory):
             ("cl_negative", _content_length_negative),
             ("cl_list", _content_length_list),
             ("nul_header", _nul_in_header),
+            ("connect_blank", _says(b"\r\nHTTP/1.1 200 OK\r\n\r\n")),
+            ("connect_garbage", _says(b"hello\r\n\r\n")),
+            ("connect_101", _says(b"HTTP/1.1 101 S\r\nContent-Length: 0\r\n\r\n")),
             ("closes_on_upload", _closes_on_upload),
             ("token_proxy", _proxy(header="X-Proxy-Token")),
         )
@@ -708,6 +716,9 @@ SINCE = {
     "--proto a removed protocol": (8, 23, 0),
     "--proto-redir unknown name": (8, 18, 0),
     "8: NUL in a header": (8, 23, 0),
+    "8: CONNECT reply starting blank": (8, 23, 0),
+    "8: CONNECT reply that is not HTTP": (8, 23, 0),
+    "8: CONNECT 101 with a length": (8, 23, 0),
 }
 
 #: Scenarios a curl release answered wrongly and a later one fixed, as
@@ -1758,6 +1769,27 @@ SCENARIOS = [
     ("1: smb", lambda w: ["smb://127.0.0.1/a"], {}, False, {}),
     ("--proto a removed protocol", lambda w: ["--proto", "=smb", w["echo"] + "/p"], {}, False, {}),
     ("--proto-redir unknown name", lambda w: ["--proto-redir", "bogus", w["echo"] + "/p"], {}, False, {}),
+    (
+        "8: CONNECT reply starting blank",
+        lambda w: ["-p", "-x", w["connect_blank"], "-w", "[%{http_connect}]", "http://origin.invalid/a"],
+        {},
+        False,
+        {},
+    ),
+    (
+        "8: CONNECT reply that is not HTTP",
+        lambda w: ["-p", "-x", w["connect_garbage"], "-w", "[%{http_connect}]", "http://origin.invalid/a"],
+        {},
+        False,
+        {},
+    ),
+    (
+        "8: CONNECT 101 with a length",
+        lambda w: ["-p", "-x", w["connect_101"], "-w", "[%{http_connect}]", "http://origin.invalid/a"],
+        {},
+        False,
+        {},
+    ),
 ]
 
 

@@ -339,7 +339,7 @@ class ConnectionArgs(Group):
         for header in _header_lines(self.proxy_header or []):
             if ':' in header:
                 name, value = header.split(':', 1)
-                if value.strip():
+                if value.strip() and name.strip():  # curl sends no header without a name
                     out[name.strip()] = value.strip()
             elif header.endswith(';') and header[:-1].strip():
                 out[header[:-1].strip()] = ''
