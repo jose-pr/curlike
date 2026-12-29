@@ -3,6 +3,8 @@ and ``-c`` (the response's cookies written back as a jar) -- on
 ``syshttp.cookies``, the same reading, matching and writing syshttp's
 client uses."""
 
+import dataclasses
+import ipaddress
 import os
 import shutil
 import sys
@@ -20,6 +22,23 @@ from syshttp.cookies import (
 )
 
 from .args import Group
+
+
+def _host_only_on_a_suffix(cookie):
+    """A jar row that covers the subdomains of a public suffix (``.co.uk``)
+    belongs to that host alone, as curl loads it."""
+    bare = cookie.domain.lstrip('.')
+    if not (cookie.subdomains or cookie.domain.startswith('.')):
+        return cookie
+    try:
+        ipaddress.ip_address(bare)
+        return cookie
+    except ValueError:
+        pass
+    # syshttp keeps a subdomain's Domain cookie unless the Domain is a public suffix.
+    if set_cookie_specs(['x=x; Domain=%s' % bare], 'x.' + bare):
+        return cookie
+    return dataclasses.replace(cookie, domain=bare, subdomains=False)
 
 
 class CookieArgs(Group):
@@ -55,7 +74,8 @@ class CookieArgs(Group):
 
     def _rows_of(self, path):
         try:
-            return [c for c in load_netscape(path) if c.expires or not self.junk_session_cookies]
+            rows = [c for c in load_netscape(path) if c.expires or not self.junk_session_cookies]
+            return [_host_only_on_a_suffix(c) for c in rows]
         except OSError:
             return []
 

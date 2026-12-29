@@ -364,7 +364,8 @@ syshttp's: its own API header documents them. curl's own variables
     dot or the `TRUE` flag covers subdomains), path, `Secure` only over https,
     not expired, `#HttpOnly_` rows included (a row ends at a newline, and a `\r` cuts off the rest of its
     line) — so a jar with several hosts never
-    leaks one host's cookies to another. `-c` writes the origin's cookies with
+    leaks one host's cookies to another. A row covering the subdomains of a public suffix (`.co.uk`, a top
+    level domain) is kept for that host alone. `-c` writes the origin's cookies with
     their expiry and `HttpOnly`, on top of what `-b` read. Over plain http (localhost and a loopback address
     apart) a response neither sets a `Secure` cookie nor replaces or deletes one, by any cookie of its name whose
     domain covers or is covered and whose path agrees over the stored one's first segment, as curl.

@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   its `Content-Length` unused, and `identity, chunked` is read as chunks, as curl 8.23.
 - Chunked trailers count toward the 300 KB and 5000-header limits (exit 56 / 100), and more
   than 100 of them are no longer refused.
+- A `-b` file's row covering the subdomains of a public suffix (`.co.uk`) is sent to that host
+  alone and written back so, as curl 8.23.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.
