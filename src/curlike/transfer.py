@@ -55,7 +55,7 @@ from .response import ResponseRefused
 from .redirects import REDIRECT_CODES, Follow, max_redirs, origin
 from .challenge import ChallengeAuth, ChallengeHandler
 from .connector import ConnectHTTPHandler, ConnectHTTPSHandler, Socks
-from .routing import AgentProxyHandler, caller_url, check_proxy_syntax, configured_text, userinfo
+from .routing import AgentProxyHandler, BypassedProxyError, caller_url, check_proxy_syntax, configured_text, userinfo
 from .routing import plan as proxy_plan
 
 #: The shim's own version line (``-V``); real curl answers when it is present.
@@ -255,6 +255,8 @@ def build_opener(args, plan, context, transfer, removed):
             handlers.append(
                 ChallengeHandler(proxy_auth, proxy=True, allowed=lambda req: getattr(req, 'to_proxy', False))
             )
+    if args.unread_proxy is not None:
+        handlers.append(args.unread_proxy)
     if args.request_target:
         handlers.append(RequestTarget(args.request_target))
     handlers.append(RequestLog(transfer))
@@ -831,10 +833,16 @@ def run(args):
         proxy = args.effective_proxy()
         if not proxy and args.preproxy and Socks.is_socks(args.preproxy):
             proxy = args.preproxy  # a pre-proxy with no proxy after it is the proxy
-        check_proxy_syntax(proxy or configured_text())  # curl's 5
+        args.unread_proxy = None
+        try:
+            check_proxy_syntax(configured_text(url) if proxy is None else proxy)  # curl's 5
+        except LocalError as exc:
+            args.unread_proxy = BypassedProxyError(exc, url, args.noproxy)  # raises unless the URL is bypassed
         # Decided for this URL (the system's answer may differ per URL); its
         # redirect hops keep the decision, as with curl's own --proxy.
-        plan = proxy_plan(proxy=proxy, noproxy=args.noproxy, proxy_user=args.proxy_user, url=url)
+        plan = None
+        if args.unread_proxy is None:
+            plan = proxy_plan(proxy=proxy, noproxy=args.noproxy, proxy_user=args.proxy_user, url=url)
         args.socks, args.socks_pre = _socks_for(args, plan, proxy, url)
         transfer = Transfer(typed, url, method, plan)
         args.output_target(url)

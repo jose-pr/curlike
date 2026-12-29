@@ -16,19 +16,22 @@ from .errors import EXIT_RESOLVE_PROXY, LocalError
 from .request import refusal_reason
 
 # The variables that name a proxy after SYSHTTP_PROXY.
-_FALLBACK_VARS = ('https_proxy', 'HTTPS_PROXY', 'http_proxy', 'HTTP_PROXY', 'all_proxy', 'ALL_PROXY')
+_SCHEME_VARS = {'http': ('http_proxy', 'HTTP_PROXY'), 'https': ('https_proxy', 'HTTPS_PROXY')}
+_ALL_VARS = ('all_proxy', 'ALL_PROXY')
+_FALLBACK_VARS = _SCHEME_VARS['https'] + _SCHEME_VARS['http'] + _ALL_VARS
 # curl reads the lower-case spelling first.
 _NO_PROXY_VARS = ('no_proxy', 'NO_PROXY')
 
 
-def configured_text(env=None):
-    """The proxy as configured (``SYSHTTP_PROXY``, else the first ``*_PROXY``
-    variable, each under the first prefix that sets one), as typed, or
-    ``None``: what curl's exit 5 checks."""
+def configured_text(url, env=None):
+    """The proxy setting read for ``url`` (``SYSHTTP_PROXY``, else its scheme's
+    ``*_PROXY`` variable, else ``ALL_PROXY``, each under the first prefix that
+    sets one), as typed, or ``None``: what curl's exit 5 checks."""
     env = HTTPEnv() if env is None else env
     if os.name != 'nt' and 'HTTP_PROXY' in env.environ:
         env = HTTPEnv(env.prefixes, {k: v for k, v in env.environ.items() if k != 'HTTP_PROXY'})
-    return env.get(agent_proxy.PROXY) or env.get(*_FALLBACK_VARS)
+    scheme = _SCHEME_VARS.get(url.partition(':')[0].lower(), ())
+    return env.get(agent_proxy.PROXY) or (env.get(*scheme) if scheme else None) or env.get(*_ALL_VARS)
 
 
 def userinfo(url):
@@ -146,10 +149,16 @@ def plan(proxy=None, noproxy=None, proxy_user=None, *, url, env=None):
     typed = [proxy]
     try:
         environ = dict(env.environ)
+        read = (configured_text(url, env) or '').strip()
         for name in _proxy_variables(env):
-            typed.append(environ.get(name))
-            if environ.get(name):
-                environ[name] = proxy_url(environ[name].strip())
+            value = environ.get(name)
+            typed.append(value)
+            if not value:
+                continue
+            environ[name] = proxy_url(value.strip())
+            # proxylib parses every scheme's variable; curl only the one it reads.
+            if value.strip() not in ('', read) and not name.endswith(agent_proxy.PROXY) and not _parses(value.strip()):
+                environ[name] = 'http://unread.invalid'
         # No bypass in the map, loopback included (curl proxies it): a plan is
         # kept for the redirect hops, whose hosts the plan's own list decides.
         entry = first_entry(
@@ -213,6 +222,41 @@ def check_proxy_syntax(url):
     if refused:
         message = "Unsupported proxy syntax in '%s': %s" % (_hide_userinfo(url), refusal_reason(url))
         raise LocalError(EXIT_RESOLVE_PROXY, message)
+
+
+def _parses(url):
+    try:
+        check_proxy_syntax(url)
+    except LocalError:
+        return False
+    return True
+
+
+class BypassedProxyError(urllib.request.BaseHandler):
+    """A proxy setting that does not parse, on a transfer the bypass list sends
+    direct: curl reads a setting only for a host that goes through it, so the
+    first hop that does raises ``error``. Raises it here when ``url`` is such a
+    host already."""
+
+    handler_order = 90
+
+    def __init__(self, error, url, noproxy=None, env=None):
+        env = HTTPEnv() if env is None else env
+        no_proxy = noproxy if noproxy is not None else env.get(*_NO_PROXY_VARS)
+        self.error = error
+        self._route = ProxyPlan('', None, None, no_proxy)
+        self._check(url)
+
+    def _check(self, url):
+        if not self._route.bypasses(url):
+            raise self.error
+
+    def _apply(self, req):
+        self._check(req.full_url)
+        return req
+
+    http_request = _apply
+    https_request = _apply
 
 
 def caller_url(url, plan):

@@ -1645,6 +1645,22 @@ SCENARIOS = [
     # curl reads the upper-case spelling for an http URL on Windows only.
     ("HTTP_PROXY, an http URL", lambda w: [w["echo"] + "/s"], {"HTTP_PROXY": "@dead"}, False, {}),
     ("http_proxy, an http URL", lambda w: [w["echo"] + "/s"], {"http_proxy": "@dead"}, False, {}),
+    ("a bad HTTPS_PROXY, an http URL", lambda w: [w["echo"] + "/s"], {"HTTPS_PROXY": "http://h:99999"}, False, {}),
+    (
+        "a bad ALL_PROXY beside http_proxy",
+        lambda w: [w["echo"] + "/s"],
+        {"http_proxy": "@dead", "ALL_PROXY": "http://h:99999"},
+        False,
+        {},
+    ),
+    (
+        "a bad http_proxy, --noproxy",
+        lambda w: ["--noproxy", "*", w["echo"] + "/s"],
+        {"http_proxy": "http://h:99999"},
+        False,
+        {},
+    ),
+    ("a bad http_proxy, -x empty", lambda w: ["-x", "", w["echo"] + "/s"], {"http_proxy": "http://h:99999"}, False, {}),
     ("agent proxy", lambda w: [X], {"SYSHTTP_PROXY": "@proxy", "SYSHTTP_PROXY_AUTH": BASIC}, False, {}),
     (
         "agent proxy, wrong credential",

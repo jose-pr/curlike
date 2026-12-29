@@ -96,7 +96,10 @@ syshttp's: its own API header documents them. curl's own variables
   CFNetwork, libproxy, PAC, WPAD; `SYSHTTP_SYSTEM_PROXY=0` turns it off; with
   `HTTP_PROXY_AUTH` as its header). The variables are read as curl reads
   them: the lowercase spelling first, and the unprefixed `HTTP_PROXY` only on
-  Windows (a CGI server sets it from a request's `Proxy` header). Of a list the
+  Windows (a CGI server sets it from a request's `Proxy` header). As in curl,
+  only the setting read for a URL is parsed (`-x`, else its scheme's variable,
+  else `ALL_PROXY`), and none for a host the bypass list keeps direct: a
+  malformed value anywhere else is ignored. Of a list the
   first proxy that accepts a connection is used; when none does and the list
   holds no DIRECT, exit 7
   (`curl: (7) no proxy of the list is reachable: …`); a lone proxy is not

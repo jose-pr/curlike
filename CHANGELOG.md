@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   exit 61 only once body data arrives; an empty body is exit 0, `-f` answers first, and
   `--retry` does not repeat it. `none` is accepted, a body that cannot be decoded makes no
   `-o` file and is not counted in `%{size_download}`.
+- A malformed proxy setting that curl would not read is ignored, not exit 5: another scheme's
+  `*_PROXY`, `ALL_PROXY` beside the scheme's own, any of them under `-x`, and `-x` or a variable
+  for a host `--noproxy` / `NO_PROXY` keeps direct.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.

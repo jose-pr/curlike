@@ -484,10 +484,10 @@ def test_a_prefix_list_reads_each_variable_under_the_first_prefix_that_sets_it(
 
 def test_a_prefix_moves_the_proxy_syntax_check(target, monkeypatch, capsysbinary):
     monkeypatch.setenv("SYSHTTP_PREFIX", "AGENTS_")
-    monkeypatch.setenv("HTTPS_PROXY", "http://agent:p@ss@[bad")
+    monkeypatch.setenv("ALL_PROXY", "http://agent:p@ss@[bad")
     rc, out = _fallback(monkeypatch, capsysbinary, ["-sS", target + "/x"])
     assert rc == 0 and out.out == b"hello", out.err
-    monkeypatch.setenv("AGENTS_HTTPS_PROXY", "http://agent:p@ss@[bad")
+    monkeypatch.setenv("AGENTS_ALL_PROXY", "http://agent:p@ss@[bad")
     rc, out = _fallback(monkeypatch, capsysbinary, ["-sS", target + "/x"])
     assert rc == 5 and b"in 'http://***@[bad': " in out.err, out.err
     assert b"agent" not in out.err and b"ss@" not in out.err
