@@ -488,6 +488,8 @@ def body_failure(args, exc, transfer, chunked):
     """``(exit code, message)`` for a body cut short by ``exc``."""
     if isinstance(exc, TooSlow):
         return EXIT_TIMEOUT, str(exc)
+    if isinstance(exc, ResponseRefused):  # a chunked body's trailers past curl's limits
+        return exc.code, exc.text
     low = args.low_speed()
     if low and isinstance(exc, (socket.timeout, TimeoutError)):
         return EXIT_TIMEOUT, 'Operation too slow. Less than %d bytes/sec transferred the last %d seconds' % low

@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A proxy's CONNECT reply that does not start with an HTTP/1.0 or 1.1 status line is exit 8,
   as is a 1xx reply with `Content-Length` or `Transfer-Encoding`, as curl 8.23.
 - A `--proxy-header` with no name is not sent.
+- A response with `Transfer-Encoding: identity` (or an empty one) is read to the close,
+  its `Content-Length` unused, and `identity, chunked` is read as chunks, as curl 8.23.
+- Chunked trailers count toward the 300 KB and 5000-header limits (exit 56 / 100), and more
+  than 100 of them are no longer refused.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.

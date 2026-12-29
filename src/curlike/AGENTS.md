@@ -292,7 +292,10 @@ syshttp's: its own API header documents them. curl's own variables
     ends a transfer that receives nothing for that long. A response whose
     headers pass 300 KB is exit 56, one with over 5000 headers or a header
     line over 100 KB exit 100, a `Content-Length` that is not one number (or
-    negative) or a NUL in a header exit 8. The body is delivered as it
+    negative) or a NUL in a header exit 8.
+    A chunked body's trailers count toward the first two limits. Under any
+    `Transfer-Encoding` the `Content-Length` is not used: the body is chunks
+    when `chunked` is among the codings, else everything until the close. The body is delivered as it
     arrives, not held: `-N` writes each piece at once, `--compressed`
     decodes piece by piece (at most 5 content encodings, as in curl: exit 61
     beyond, with `-i` / `-I` / `-D` showing the head up to the line that went past; each layer passes on pieces of at most 16 KiB, so a small nested

@@ -11,6 +11,8 @@ import re
 MAX_HEADER_LINE = 100 * 1024
 MAX_HEADER_BYTES = 300 * 1024
 MAX_HEADERS = 5000
+#: A chunked body's trailer line, http.client's own bound.
+MAX_TRAILER_LINE = 65536
 
 
 class ResponseRefused(http.client.HTTPException):
@@ -53,17 +55,33 @@ class LimitedResponse(http.client.HTTPResponse):
             if b'\0' in line:
                 raise ResponseRefused(8, 'NUL byte in header')
             if line in (b'\r\n', b'\n', b''):
+                self._head_size = consumed, len(lines)  # what a trailer adds to
                 return lines
             if len(lines) >= MAX_HEADERS:
                 raise ResponseRefused(100, 'Too many response headers, %d is max' % MAX_HEADERS)
             lines.append(line)
+
+    def _read_and_discard_trailer(self):
+        """A chunked body's trailers, counted with the head against its limits, as curl."""
+        size, count = self._head_size
+        while True:
+            line = self.fp.readline(MAX_TRAILER_LINE + 1)
+            if len(line) > MAX_TRAILER_LINE:
+                raise http.client.LineTooLong('trailer line')
+            if line in (b'\r\n', b'\n', b''):
+                return
+            size, count = size + len(line), count + 1
+            if size > MAX_HEADER_BYTES:
+                raise ResponseRefused(56, 'Too large response headers: %d > %d' % (size, MAX_HEADER_BYTES))
+            if count > MAX_HEADERS:
+                raise ResponseRefused(100, 'Too many response headers, %d is max' % MAX_HEADERS)
 
     def begin(self):
         if self.headers is not None:
             return
         while True:
             version, status, reason = self._read_status()
-            consumed = len(version) + len(str(status)) + len(reason) + 4  # the status line
+            consumed = len(version) + len(str(status)) + len(reason.strip()) + 4  # the status line
             if status != http.client.CONTINUE:
                 break
             self._read_headers(consumed)  # the 100 response's headers are skipped
@@ -78,13 +96,16 @@ class LimitedResponse(http.client.HTTPResponse):
         lines = self._read_headers(consumed)
         text = b''.join(lines).decode('iso-8859-1') + '\r\n'
         self.headers = self.msg = email.parser.Parser(_class=http.client.HTTPMessage).parsestr(text)
-        encoding = self.headers.get('transfer-encoding')
-        self.chunked = bool(encoding and encoding.lower() == 'chunked')
+        encodings = self.headers.get_all('transfer-encoding')
+        codings = [coding.strip().lower() for value in encodings or [] for coding in value.split(',')]
+        self.chunked = 'chunked' in codings
         self.chunk_left = None
         self.will_close = self._check_close()
         self.length = None
         if not self.chunked:
             self.length = content_length(self.headers.get_all('content-length') or [])
+            if encodings is not None:
+                self.length = None  # curl: under any Transfer-Encoding the length is not the body's
         if (
             status in (http.client.NO_CONTENT, http.client.NOT_MODIFIED)
             or 100 <= status < 200
