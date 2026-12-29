@@ -185,6 +185,15 @@ def _ipv6_accepted(host):
     return True
 
 
+def bad_brackets(hostport):
+    """Is ``hostport`` a ``[...]`` curl refuses: no address inside, or something
+    other than a port after? Python before 3.11.4 parses both."""
+    if not hostport.startswith('['):
+        return False
+    end = hostport.find(']') + 1
+    return not _ipv6_accepted(hostport[:end]) or hostport[end : end + 1] not in ('', ':')
+
+
 def check_characters(url):
     """curl's exit 3 for a URL holding a space or a control character."""
     if _URL_REFUSED.search(url):
@@ -235,8 +244,9 @@ def check_url(url):
     if not parts.hostname:
         raise LocalError(EXIT_URL, 'URL rejected: No host present')
     host = parts.netloc.rpartition('@')[2]
-    if host.startswith('[') and '%' in host and not _ipv6_accepted(host[: host.find(']') + 1]):
-        raise LocalError(EXIT_URL, 'URL rejected: Bad IPv6 address')
+    if bad_brackets(host):
+        reason = 'Bad IPv6 address' if '%' in host else refusal_reason(url)
+        raise LocalError(EXIT_URL, 'URL rejected: %s' % reason)
 
 
 #: Every protocol curl knows, for --proto's names (``all`` is all of them).

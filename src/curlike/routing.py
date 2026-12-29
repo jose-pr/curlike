@@ -13,7 +13,7 @@ from syshttp import proxy as agent_proxy
 from syshttp.env import HTTPEnv
 
 from .errors import EXIT_RESOLVE_PROXY, LocalError
-from .request import refusal_reason
+from .request import bad_brackets, refusal_reason
 
 # The variables that name a proxy after SYSHTTP_PROXY.
 _SCHEME_VARS = {'http': ('http_proxy', 'HTTP_PROXY'), 'https': ('https_proxy', 'HTTPS_PROXY')}
@@ -217,6 +217,7 @@ def check_proxy_syntax(url):
         parts.port  # raises for a port that is no number in range
         authority = parts.netloc.rpartition('@')[2]
         refused = not parts.hostname or any(c.isspace() or ord(c) < 32 for c in authority)
+        refused = refused or bad_brackets(authority)
     except ValueError:
         refused = True
     if refused:

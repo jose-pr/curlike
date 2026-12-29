@@ -50,6 +50,7 @@ def test_a_space_put_in_the_query_is_a_bad_query(origin, monkeypatch, capsysbina
         ("h.test:99999", "h.test:99999", PORT_REASON),
         ("http://:80", "http://:80", "No host present"),
         ("u:secret@h .test", "***@h .test", "Bad hostname"),
+        ("http://[zz]:1", "http://[zz]:1", "Bad IPv6 address"),
     ],
 )
 def test_a_refused_proxy_is_shown_as_typed(monkeypatch, capsysbinary, proxy, shown, reason):
