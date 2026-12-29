@@ -72,8 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Answers as curl 8.23: `User-Agent: curl/8.23.0`, `%{json}`'s `curl_version`.
-- Needs a syshttp newer than 0.1.4: one with `cookies.cookie_may_be_set`,
-  `proxy_map(curl_variables=True)`, and `save_netscape(header=...)`.
+- `syshttp` 0.1.5 or later is required.
 
 ## [0.1.0] - 2026-10-20
 
