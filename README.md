@@ -94,7 +94,7 @@ falls back to the plain names.
 
 ```bash
 dotagents pyvenv            # or any Python 3.9+ virtual environment
-.pyvenv/<tag>/Scripts/python -m pip install -e ../syshttp -e ".[dev]"
+.pyvenv/<tag>/Scripts/python -m pip install -e ".[dev]"
 .pyvenv/<tag>/Scripts/python -m pytest -q
 ```
 
