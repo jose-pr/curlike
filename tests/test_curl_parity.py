@@ -720,6 +720,7 @@ SINCE = {
     "--proto a removed protocol": (8, 23, 0),
     "--proto-redir unknown name": (8, 22, 0),
     "8: NUL in a header": (8, 23, 0),
+    "-i, an unasked Transfer-Encoding": (8, 16, 0),  # 8.11.1 writes the body
     "8: CONNECT reply starting blank": (8, 23, 0),
     "8: CONNECT reply that is not HTTP": (8, 23, 0),
     "8: CONNECT 101 with a length": (8, 23, 0),
