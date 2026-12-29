@@ -685,7 +685,7 @@ SINCE = {
     "56: headers over 300 KB": (8, 21, 0),
     "100: over 5000 headers": (8, 21, 0),
     "socks proxy not resolvable": (8, 14, 0),
-    "--proto unknown name": (8, 18, 0),
+    "--proto unknown name": (8, 22, 0),  # curl names the unknown one
     "--cacert missing": (8, 18, 0),
     "--proxy-cacert missing": (8, 18, 0),
     "--crlfile missing": (8, 18, 0),
@@ -718,7 +718,7 @@ SINCE = {
     "43: -C with -T": (8, 23, 0),
     "1: smb": (8, 23, 0),
     "--proto a removed protocol": (8, 23, 0),
-    "--proto-redir unknown name": (8, 18, 0),
+    "--proto-redir unknown name": (8, 22, 0),
     "8: NUL in a header": (8, 23, 0),
     "8: CONNECT reply starting blank": (8, 23, 0),
     "8: CONNECT reply that is not HTTP": (8, 23, 0),
