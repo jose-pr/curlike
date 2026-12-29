@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-29
+
 ### Fixed
 
 - A URL or proxy that cannot be read is refused in curl 8.23's words, naming the part at fault
@@ -343,5 +345,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   another domain. A row with a control character in its name or value is
   skipped, as curl skips it.
 
-[Unreleased]: https://github.com/jose-pr/curlike/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/jose-pr/curlike/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/jose-pr/curlike/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/jose-pr/curlike/releases/tag/v0.1.0
