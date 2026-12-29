@@ -147,8 +147,11 @@ syshttp's: its own API header documents them. curl's own variables
     to the next hop it applies to, and `-c` files a cookie under the host of
     the hop that set it; `-D` and `-i` show every hop's headers; `-e
     'URL;auto'` sets each later hop's Referer to the page it came from;
-    301/302 turn a POST into a GET (`--post301`/`--post302` keep it), 303
-    anything but HEAD, 307/308 keep method and body, and `-X` stays forced (with no `Content-Length` once the body is gone). A
+    301/302 turn a POST into a GET and 303 anything but HEAD, dropping a `-d` /
+    `-F` body unless `--post301` / `--post302` / `--post303` keeps it; 307/308
+    keep method and body; a `-T` upload is sent again on every status but 303
+    (stdin is held, so piped input is sent again too, where curl fails or sends
+    nothing); `-X` stays forced (with no `Content-Length` once the body is gone). A
     redirect to a scheme this command cannot fetch (`ftp://`, `ftps://`) is
     exit 1 (`Protocol "ftp" not supported or disabled in libcurl`); one that
     `--proto-redir` forbids (`file://`, `gopher://` by default) is exit 1

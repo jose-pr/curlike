@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   than 100 of them are no longer refused.
 - A `-b` file's row covering the subdomains of a public suffix (`.co.uk`) is sent to that host
   alone and written back so, as curl 8.23.
+- `-L` sends a `-T` upload again after a 301 or 302, as curl does, not an empty one; piped
+  stdin is held and sent again (curl exits 65, or on Windows uploads nothing).
+- `-L` with `-X` keeps a `-d` / `-F` body where `--post30x` says to, and a `-T` upload a
+  303 drops is sent with no `Content-Length`.
 - A response over plain http (loopback apart) no longer sets, replaces or deletes a `Secure`
   cookie, as curl does not.
 - Cookies set through a prefix gateway belong to the URL asked for, not to the gateway.

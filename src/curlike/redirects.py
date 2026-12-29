@@ -9,10 +9,10 @@ Checked against curl 8.21:
   built from the first request's headers, so a hop back to the first origin
   carries them again. Cookies from the cookie engine are chosen again for
   every hop, by the jar's own rules.
-* **Method** -- 301 / 302 turn a POST into a GET (``--post301`` /
-  ``--post302`` keep it), 303 turns anything but HEAD into a GET (``--post303``
-  keeps a POST), 307 / 308 keep method and body. A method forced with ``-X``
-  stays forced, as curl does.
+* **Method and body** -- 307 / 308 keep both. A ``-T`` upload is sent again on
+  301 / 302 too, and dropped with a GET on 303. A ``-d`` / ``-F`` body is
+  dropped on 301, 302 and 303 (a POST turns into a GET) unless ``--post30x``
+  keeps it. A method forced with ``-X`` stays forced, as curl does.
 * The proxy credential is never involved: it is an unredirected header the
   proxy handler adds per hop.
 """
@@ -133,14 +133,19 @@ class Follow(object):
         if self.first is None:
             self.first = (previous_url, dict(req.headers))
         method = req.get_method()
-        if self.args.request or code in (307, 308):  # -X: curl keeps a forced method on every hop
+        if code in (307, 308):
+            keep = True
+        elif self.args.upload_file:
+            keep = code != 303
+        else:
+            keep = self._keeps_post(code)
+        if self.args.request or keep:  # -X: curl keeps a forced method on every hop
             new_method = method
         elif code == 303:
-            new_method = method if method == 'HEAD' or (method == 'POST' and self._keeps_post(code)) else 'GET'
+            new_method = 'HEAD' if method == 'HEAD' else 'GET'
         else:  # 301, 302
-            new_method = 'GET' if method == 'POST' and not self._keeps_post(code) else method
-        keep_body = new_method == method and (code in (307, 308) or (method == 'POST' and self._keeps_post(code)))
-        data = req.data if keep_body else None
+            new_method = 'GET' if method == 'POST' else method
+        data = req.data if keep else None
         new_headers = {}
         for name, value in self.first[1].items():
             if data is None and name.lower() in _BODY_HEADERS:
@@ -171,7 +176,7 @@ class Follow(object):
             method=new_method,
         )
         hop.curl_removed = getattr(req, 'curl_removed', frozenset())
-        if data is None and req.data is not None and self.args.request and not self.args.upload_file:
-            # -X kept the method and the body is gone: curl sends no length, http.client would add 0.
+        if data is None and self.args.request:
+            # -X kept the method with no body: curl sends no length, http.client would add 0.
             hop.curl_removed |= {'content-length'}
         return hop
