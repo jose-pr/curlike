@@ -1818,6 +1818,9 @@ SCENARIOS = [
         {},
     ),
     ("--compressed -i, the encoding none", lambda w: ["--compressed", "-i", w["enc_none"] + "/"], {}, False, {}),
+    ("-X POST with no body", lambda w: ["-X", "POST", w["echo"] + "/x"], {}, False, {}),
+    ("-X PUT with no body", lambda w: ["-X", "PUT", w["echo"] + "/x"], {}, False, {}),
+    ("-X POST with empty data", lambda w: ["-X", "POST", "-d", "", w["echo"] + "/x"], {}, False, {}),
 ]
 
 

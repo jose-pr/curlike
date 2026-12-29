@@ -127,3 +127,36 @@ def test_a_non_ascii_url_is_percent_encoded_as_utf8(raw, monkeypatch, capsysbina
     server = raw()
     rc, _ = _fallback(monkeypatch, capsysbinary, ["-s", server.url + "/café?q=é"])
     assert rc == 0 and server.lines()[0] == b"GET /caf%C3%A9?q=%C3%A9 HTTP/1.1"
+
+
+def _lengths(server):
+    return [line for line in server.lines() if line.lower().startswith(b"content-length:")]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["-X", "POST"],
+        ["-X", "PUT"],
+        ["-X", "PATCH"],
+        ["-X", "post"],
+        ["-I", "-X", "POST"],
+        ["-G", "-d", "a", "-X", "POST"],
+    ],
+    ids=" ".join,
+)
+def test_a_method_given_without_a_body_sends_no_length(raw, monkeypatch, capsysbinary, options):
+    server = raw()
+    rc, _ = _fallback(monkeypatch, capsysbinary, ["-s"] + options + [server.url])
+    assert rc == 0 and _lengths(server) == []
+
+
+@pytest.mark.parametrize(
+    "options, length",
+    [(["-X", "POST", "-d", ""], b"0"), (["-X", "POST", "-H", "Content-Length: 0"], b"0")],
+    ids=["empty-data", "own-header"],
+)
+def test_an_empty_body_or_the_callers_header_keeps_the_length(raw, monkeypatch, capsysbinary, options, length):
+    server = raw()
+    _fallback(monkeypatch, capsysbinary, ["-s"] + options + [server.url])
+    assert _lengths(server) == [b"Content-Length: " + length]

@@ -907,6 +907,8 @@ def _attempts(args, typed, url, method, plan, context, removed, data, headers):
         opener = build_opener(args, plan, context, transfer, removed)
         req = urllib.request.Request(url, data=data, headers=dict(headers), method=method)
         req.curl_removed = frozenset(removed)  # headers -H 'Name:' keeps off the wire
+        if data is None and args.request and not has_header(headers, 'content-length'):
+            req.curl_removed |= {'content-length'}  # -X with no body: curl sends none, http.client adds 0
         try:
             rc = exchange(args, opener, req, url, transfer, may_retry=retries > 0 and in_time)
             break

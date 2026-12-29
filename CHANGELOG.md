@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A response `--compressed` refuses for naming more than 5 content encodings (exit 61) is
   shown by `-i`, `-I`, `-D` and `-w` up to the header line that went past the limit, as curl
   shows it, and `-c` keeps only the cookies set before it. `-L` stops at such a hop.
+- `-X POST`, `PUT` or `PATCH` with no body sends no `Content-Length: 0`, as curl sends none.
 - A request `-X` keeps as POST, PUT or PATCH after a 301, 302 or 303 has dropped its body no
   longer sends `Content-Length: 0`, as curl sends none.
 - On Windows `-O` and `-J` name a device name with an extension as curl does (`NUL.txt` is
